@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput } from 'react-native';
+import { API_URL } from './config';
+import GoldButton from './GoldButton';
+import { colors, shared } from './theme';
 import { checkEmail, checkPassword, checkPhone } from './validation';
-
-const API_URL = 'http://192.168.0.108:8081';
 
 const FIELDS = [
   ['mosqueName', 'Mosque name'],
@@ -53,13 +54,16 @@ export default function MosqueRegisterScreen({ onBack }) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-      <Text style={styles.heading}>Register a mosque</Text>
+    <ScrollView style={{ backgroundColor: colors.background }}
+      contentContainerStyle={{ padding: 24, paddingTop: 60, paddingBottom: 80 }}
+      keyboardShouldPersistTaps="handled">
+      <Text style={shared.heading}>Register a mosque</Text>
       {FIELDS.map(([key, label]) => (
         <TextInput
           key={key}
-          style={styles.input}
+          style={shared.input}
           placeholder={label}
+          placeholderTextColor={colors.placeholder}
           value={form[key] || ''}
           onChangeText={(text) => setForm({ ...form, [key]: text })}
           secureTextEntry={key === 'password'}
@@ -71,22 +75,11 @@ export default function MosqueRegisterScreen({ onBack }) {
           }
         />
       ))}
-      <Pressable style={styles.button} onPress={submit}>
-        <Text style={styles.buttonText}>Submit for approval</Text>
-      </Pressable>
-      <Text style={styles.message}>{message}</Text>
+      <GoldButton label="Submit for approval" onPress={submit} />
+      <Text style={shared.message}>{message}</Text>
       <Pressable onPress={onBack}>
-        <Text style={styles.message}>Back</Text>
+        <Text style={shared.message}>Back</Text>
       </Pressable>
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { padding: 24, paddingTop: 60, paddingBottom: 80 },
-  heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16 },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, marginBottom: 12 },
-  button: { backgroundColor: '#0B3D2E', padding: 14, borderRadius: 8, alignItems: 'center' },
-  buttonText: { color: '#F8F4E9', fontWeight: 'bold' },
-  message: { marginTop: 16, textAlign: 'center' },
-});
