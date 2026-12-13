@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import CampaignsScreen from './CampaignsScreen';
+import SignUpScreen from './SignUpScreen';
 import WelcomeScreen from './WelcomeScreen';
 
 export default function App() {
-  const [started, setStarted] = useState(false);
+  const [page, setPage] = useState('welcome');
 
-  return started
-    ? <CampaignsScreen />
-    : <WelcomeScreen onStart={() => setStarted(true)} />;
+  if (page === 'campaigns') return <CampaignsScreen />;
+  if (page === 'signup') return <SignUpScreen onBack={() => setPage('welcome')} />;
+
+  return (
+    <WelcomeScreen
+      onStart={() => setPage('campaigns')}
+      onSignUp={() => setPage('signup')}
+    />
+  );
 }
