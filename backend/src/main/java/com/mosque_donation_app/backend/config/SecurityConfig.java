@@ -32,7 +32,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/campaigns").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login",
-                                "/api/mosques/register", "/error").permitAll()
+                                "/api/mosques/register", "/admin.html", "/error").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("GENERAL_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/campaigns").hasRole("MOSQUE_ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(new TokenFilter(users), UsernamePasswordAuthenticationFilter.class)

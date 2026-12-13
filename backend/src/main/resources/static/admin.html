@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SadaqahHub Admin</title>
+    <style>
+        body { background: #0E0E0E; color: #E8D5A8; font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+        h1 { color: #F2D27E; font-family: serif; }
+        input { display: block; width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 10px; background: #171717; color: #E8D5A8; border: 1px solid #6B5427; border-radius: 8px; }
+        button { background: #F2D27E; border: 0; border-radius: 8px; padding: 10px 20px; font-weight: bold; margin-right: 8px; cursor: pointer; }
+        .card { border: 1px solid #6B5427; border-radius: 12px; padding: 16px; margin-bottom: 12px; white-space: pre-line; }
+    </style>
+</head>
+<body>
+<h1>SadaqahHub Admin</h1>
+<div id="login">
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button id="loginButton">Log in</button>
+</div>
+<p id="message"></p>
+<div id="list"></div>
+
+<script>
+    let token = '';
+    const $ = (id) => document.getElementById(id);
+    const auth = () => ({ Authorization: 'Bearer ' + token });
+
+    $('loginButton').onclick = async () => {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: $('email').value, password: $('password').value })
+      });
+      const data = response.ok ? await response.json() : null;
+      if (!data || data.user.role !== 'GENERAL_ADMIN') {
+        $('message').textContent = 'Only the general admin can log in here.';
+        return;
+      }
+      token = data.token;
+      $('login').hidden = true;
+      load();
+    };
+
+    async function load() {
+      const response = await fetch('/api/admin/mosques', { headers: auth() });
+      const mosques = await response.json();
+      $('list').textContent = '';
+      $('message').textContent = mosques.length ? 'Pending mosques' : 'No pending mosques.';
+      mosques.forEach((m) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        // textContent keeps anything typed into the form from running as code
+        card.textContent = `${m.name}\n${m.address}, ${m.city}, ${m.country}\n`
+          + `${m.representative} (${m.role}): ${m.phone}, ${m.email}\n`
+          + `Second contact: ${m.secondContact}: ${m.secondPhone}\n`;
+        card.append(button('Approve', m, 'approve'), button('Reject', m, 'reject'));
+        $('list').append(card);
+      });
+    }
+
+    function button(label, mosque, action) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.onclick = async () => {
+        if (!confirm(`${label} ${mosque.name}?`)) return;
+        await fetch(`/api/admin/mosques/${mosque.id}/${action}`, { method: 'POST', headers: auth() });
+        load();
+      };
+      return b;
+    }
+</script>
+</body>
+</html>
