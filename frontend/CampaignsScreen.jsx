@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { API_URL } from './config';
+import { colors, shared } from './theme';
 
-const API_URL = 'http://192.168.0.108:8081';
-
-export default function CampaignsScreen() {
+export default function CampaignsScreen({ onBack }) {
   const [campaigns, setCampaigns] = useState([]);
   const [message, setMessage] = useState('Loading...');
 
@@ -21,27 +21,33 @@ export default function CampaignsScreen() {
   }, []);
 
   return (
-    <View style={styles.screen}>
-      <Text style={styles.heading}>Campaigns</Text>
-      {message ? <Text>{message}</Text> : null}
+    <View style={[shared.screen, styles.top]}>
+      <Text style={shared.heading}>Campaigns</Text>
+      {message ? <Text style={shared.message}>{message}</Text> : null}
       <FlatList
         data={campaigns}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => (
           <View style={styles.card}>
             <Text style={styles.title}>{item.title}</Text>
-            <Text>{item.description}</Text>
-            <Text>Target: ₦{item.targetAmount.toLocaleString()}</Text>
+            <Text style={styles.text}>{item.description}</Text>
+            <Text style={styles.text}>Target: ₦{item.targetAmount.toLocaleString()}</Text>
           </View>
         )}
       />
+      <Pressable onPress={onBack}>
+        <Text style={shared.message}>Back</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 20, paddingTop: 60 },
-  heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16 },
-  card: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, marginBottom: 12 },
-  title: { fontSize: 18, fontWeight: 'bold' },
+  top: { justifyContent: 'flex-start', paddingTop: 60, paddingBottom: 40 },
+  card: {
+    borderWidth: 1, borderColor: colors.goldDark, borderRadius: 12,
+    padding: 16, marginBottom: 12, backgroundColor: colors.card,
+  },
+  title: { fontFamily: 'serif', fontSize: 20, color: colors.gold, marginBottom: 6 },
+  text: { color: colors.cream, lineHeight: 22 },
 });
