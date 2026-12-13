@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
-const API_URL = 'http://localhost:8081';
+const API_URL = 'http://192.168.0.108:8081';
 
 export default function App() {
   const [campaigns, setCampaigns] = useState([]);
