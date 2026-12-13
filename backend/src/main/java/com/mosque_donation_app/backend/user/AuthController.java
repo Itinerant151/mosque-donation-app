@@ -41,15 +41,16 @@ public class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@RequestBody RegisterRequest request) {
-        if (request.name() == null || request.email() == null || request.password() == null
-                || request.password().length() < 8 || request.password().length() > 72) {
+        if (request.name() == null || request.name().isBlank()
+                || !Validation.email(request.email())
+                || !Validation.password(request.password())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         String email = request.email().trim().toLowerCase();
         if (users.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        User user = users.save(new User(request.name(), email,
+        User user = users.save(new User(request.name().trim(), email,
                 encoder.encode(request.password()), Role.DONOR));
         return UserResponse.from(user);
     }

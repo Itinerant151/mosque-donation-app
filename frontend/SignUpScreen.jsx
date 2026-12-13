@@ -1,17 +1,22 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { checkEmail, checkPassword } from './validation';
 
 const API_URL = 'http://192.168.0.108:8081';
 
 export default function SignUpScreen({ onBack }) {
-  // These remember what is typed in each box
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
 
-  // This runs when you tap "Sign up"
   async function signUp() {
+    const problem = (name.trim() ? '' : 'Enter your name.')
+      || checkEmail(email) || checkPassword(password);
+    if (problem) {
+      setMessage(problem);
+      return;
+    }
     setMessage('Please wait...');
     try {
       const response = await fetch(`${API_URL}/api/auth/register`, {
@@ -21,7 +26,7 @@ export default function SignUpScreen({ onBack }) {
       });
       if (response.status === 201) setMessage('Account created!');
       else if (response.status === 409) setMessage('That email is already registered.');
-      else setMessage('Fill every box. Password needs 8 or more characters.');
+      else setMessage('Please check your details.');
     } catch {
       setMessage('Cannot reach the server.');
     }
