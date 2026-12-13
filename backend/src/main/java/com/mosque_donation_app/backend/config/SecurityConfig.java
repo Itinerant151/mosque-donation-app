@@ -31,7 +31,8 @@ public class SecurityConfig {
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/campaigns").permitAll()
-                        .requestMatchers("/api/auth/register", "/api/auth/login", "/error").permitAll()
+                        .requestMatchers("/api/auth/register", "/api/auth/login",
+                                "/api/mosques/register", "/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/campaigns").hasRole("MOSQUE_ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(new TokenFilter(users), UsernamePasswordAuthenticationFilter.class)
