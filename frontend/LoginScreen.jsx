@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import PasswordInput from './PasswordInput';
 import { colors, shared } from './theme';
 
 export default function LoginScreen({ onLogin, onBack }) {
@@ -21,7 +22,12 @@ export default function LoginScreen({ onLogin, onBack }) {
         setMessage('Wrong email or password.');
         return;
       }
-      onLogin(await response.json());
+      const data = await response.json();
+      if (data.user.role === 'GENERAL_ADMIN') {
+        setMessage('This account is not for the mobile app.');
+        return;
+      }
+      onLogin(data);
     } catch {
       setMessage('Cannot reach the server.');
     }
@@ -32,8 +38,7 @@ export default function LoginScreen({ onLogin, onBack }) {
       <Text style={shared.heading}>Log in</Text>
       <TextInput style={shared.input} placeholder="Email" placeholderTextColor={colors.placeholder}
         value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-      <TextInput style={shared.input} placeholder="Password" placeholderTextColor={colors.placeholder}
-        value={password} onChangeText={setPassword} secureTextEntry />
+      <PasswordInput placeholder="Password" value={password} onChangeText={setPassword} />
       <GoldButton label="Log in" onPress={logIn} />
       <Text style={shared.message}>{message}</Text>
       <Pressable onPress={onBack}>

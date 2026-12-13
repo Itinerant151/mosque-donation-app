@@ -39,6 +39,8 @@ public class User {
         this.tokenExpiry = tokenExpiry;
     }
 
+    public void setRole(Role role) { this.role = role; }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getEmail() { return email; }

@@ -44,7 +44,17 @@ public class Mosque {
         this.secondContactPhone = secondContactPhone;
     }
 
+    public void setStatus(MosqueStatus status) { this.status = status; }
+
     public Long getId() { return id; }
     public String getName() { return name; }
+    public String getAddress() { return address; }
+    public String getCity() { return city; }
+    public String getCountry() { return country; }
+    public User getRepresentative() { return representative; }
+    public String getRepresentativeRole() { return representativeRole; }
+    public String getPhone() { return phone; }
+    public String getSecondContactName() { return secondContactName; }
+    public String getSecondContactPhone() { return secondContactPhone; }
     public MosqueStatus getStatus() { return status; }
 }

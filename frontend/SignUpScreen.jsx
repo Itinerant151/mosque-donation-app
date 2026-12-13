@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import PasswordInput from './PasswordInput';
 import { colors, shared } from './theme';
 import { checkEmail, checkPassword } from './validation';
 
@@ -9,11 +10,13 @@ export default function SignUpScreen({ onBack }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [message, setMessage] = useState('');
 
   async function signUp() {
     const problem = (name.trim() ? '' : 'Enter your name.')
-      || checkEmail(email) || checkPassword(password);
+      || checkEmail(email) || checkPassword(password)
+      || (password === confirm ? '' : 'The passwords do not match.');
     if (problem) {
       setMessage(problem);
       return;
@@ -40,8 +43,8 @@ export default function SignUpScreen({ onBack }) {
         value={name} onChangeText={setName} />
       <TextInput style={shared.input} placeholder="Email" placeholderTextColor={colors.placeholder}
         value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-      <TextInput style={shared.input} placeholder="Password" placeholderTextColor={colors.placeholder}
-        value={password} onChangeText={setPassword} secureTextEntry />
+      <PasswordInput placeholder="Password" value={password} onChangeText={setPassword} />
+      <PasswordInput placeholder="Confirm password" value={confirm} onChangeText={setConfirm} />
       <GoldButton label="Sign up" onPress={signUp} />
       <Text style={shared.message}>{message}</Text>
       <Pressable onPress={onBack}>
