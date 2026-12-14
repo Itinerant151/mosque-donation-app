@@ -30,7 +30,8 @@ public class SecurityConfig {
                 .exceptionHandling(e -> e.authenticationEntryPoint(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/campaigns").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/campaigns",
+                                "/api/donations/callback").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login",
                                 "/api/mosques/register", "/admin.html", "/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("GENERAL_ADMIN")
