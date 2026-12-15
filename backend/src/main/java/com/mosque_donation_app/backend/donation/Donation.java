@@ -26,6 +26,9 @@ public class Donation {
 
     private Instant createdAt = Instant.now();
 
+    // Where to send the donor after payment
+    private String returnUrl;
+
     @ManyToOne
     private User donor;
 
@@ -35,15 +38,18 @@ public class Donation {
     protected Donation() {
     }
 
-    public Donation(String reference, BigDecimal amount, User donor, Campaign campaign) {
+    public Donation(String reference, BigDecimal amount, User donor, Campaign campaign,
+                    String returnUrl) {
         this.reference = reference;
         this.amount = amount;
         this.donor = donor;
         this.campaign = campaign;
+        this.returnUrl = returnUrl;
     }
 
     public void setStatus(Status status) { this.status = status; }
 
     public BigDecimal getAmount() { return amount; }
     public Status getStatus() { return status; }
+    public String getReturnUrl() { return returnUrl; }
 }

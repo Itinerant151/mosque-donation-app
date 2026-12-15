@@ -58,7 +58,7 @@ export default function MosqueRegisterScreen({ onBack }) {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }}
+    <ScrollView
       contentContainerStyle={{ padding: 24, paddingTop: 60, paddingBottom: 80 }}
       keyboardShouldPersistTaps="handled">
       <Text style={shared.heading}>Register a mosque</Text>
