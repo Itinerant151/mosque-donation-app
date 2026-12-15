@@ -35,7 +35,7 @@ export default function ZakatScreen({ onBack }) {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }}
+    <ScrollView
       contentContainerStyle={{ padding: 24, paddingTop: 60, paddingBottom: 80 }}
       keyboardShouldPersistTaps="handled">
       <Text style={shared.heading}>Zakat calculator</Text>

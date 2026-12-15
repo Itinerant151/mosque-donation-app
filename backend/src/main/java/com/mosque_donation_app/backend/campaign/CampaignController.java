@@ -1,5 +1,7 @@
 package com.mosque_donation_app.backend.campaign;
 
+import com.mosque_donation_app.backend.donation.Donation;
+import com.mosque_donation_app.backend.donation.DonationRepository;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueRepository;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
@@ -18,10 +20,13 @@ public class CampaignController {
 
     private final CampaignRepository campaigns;
     private final MosqueRepository mosques;
+    private final DonationRepository donations;
 
-    public CampaignController(CampaignRepository campaigns, MosqueRepository mosques) {
+    public CampaignController(CampaignRepository campaigns, MosqueRepository mosques,
+                              DonationRepository donations) {
         this.campaigns = campaigns;
         this.mosques = mosques;
+        this.donations = donations;
     }
 
     record NewCampaign(String title, String description, BigDecimal targetAmount) {
@@ -29,18 +34,18 @@ public class CampaignController {
 
     // Only what donors should see, never the representative's account
     record CampaignResponse(Long id, String title, String description, BigDecimal targetAmount,
-                            String mosqueName, String city, String country) {
-        static CampaignResponse from(Campaign c) {
+                            BigDecimal raised, String mosqueName, String city, String country) {
+        static CampaignResponse from(Campaign c, BigDecimal raised) {
             Mosque m = c.getMosque();
             return new CampaignResponse(c.getId(), c.getTitle(), c.getDescription(),
-                    c.getTargetAmount(), m.getName(), m.getCity(), m.getCountry());
+                    c.getTargetAmount(), raised, m.getName(), m.getCity(), m.getCountry());
         }
     }
 
     @GetMapping
     public List<CampaignResponse> list() {
         return campaigns.findByMosque_Status(MosqueStatus.APPROVED).stream()
-                .map(CampaignResponse::from)
+                .map(c -> CampaignResponse.from(c, donations.total(c, Donation.Status.SUCCESS)))
                 .toList();
     }
 
@@ -57,7 +62,8 @@ public class CampaignController {
         // The mosque comes from who is logged in, so nobody can post for another mosque
         Mosque mosque = mosques.findFirstByRepresentativeAndStatus(user, MosqueStatus.APPROVED)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-        return CampaignResponse.from(campaigns.save(new Campaign(
-                request.title(), request.description(), request.targetAmount(), mosque)));
+        Campaign saved = campaigns.save(new Campaign(
+                request.title(), request.description(), request.targetAmount(), mosque));
+        return CampaignResponse.from(saved, BigDecimal.ZERO);
     }
 }

@@ -9,13 +9,19 @@
         input { display: block; width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 10px; background: #171717; color: #E8D5A8; border: 1px solid #6B5427; border-radius: 8px; }
         button { background: #F2D27E; border: 0; border-radius: 8px; padding: 10px 20px; font-weight: bold; margin-right: 8px; cursor: pointer; }
         .card { border: 1px solid #6B5427; border-radius: 12px; padding: 16px; margin-bottom: 12px; white-space: pre-line; }
+        .password { position: relative; }
+        .password input { padding-right: 52px; }
+        .password button { position: absolute; top: 0; bottom: 10px; right: 0; margin: 0; padding: 0 14px; background: none; font-size: 18px; color: #F2D27E; }
     </style>
 </head>
 <body>
 <h1>SadaqahHub Admin</h1>
 <div id="login">
     <input id="email" type="email" placeholder="Email">
-    <input id="password" type="password" placeholder="Password">
+    <div class="password">
+        <input id="password" type="password" placeholder="Password">
+        <button id="eye" type="button" aria-label="Show password">👁</button>
+    </div>
     <button id="loginButton">Log in</button>
 </div>
 <p id="message"></p>
@@ -25,6 +31,13 @@
     let token = '';
     const $ = (id) => document.getElementById(id);
     const auth = () => ({ Authorization: 'Bearer ' + token });
+
+    $('eye').onclick = () => {
+      const hidden = $('password').type === 'password';
+      $('password').type = hidden ? 'text' : 'password';
+      $('eye').textContent = hidden ? '🙈' : '👁';
+      $('eye').setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+    };
 
     $('loginButton').onclick = async () => {
       const response = await fetch('/api/auth/login', {
