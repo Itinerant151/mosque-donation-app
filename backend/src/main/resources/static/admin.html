@@ -7,11 +7,14 @@
         body { background: #0E0E0E; color: #E8D5A8; font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
         h1 { color: #F2D27E; font-family: serif; }
         input { display: block; width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 10px; background: #171717; color: #E8D5A8; border: 1px solid #6B5427; border-radius: 8px; }
+        input[type=checkbox] { display: inline; width: auto; margin-right: 6px; }
         button { background: #F2D27E; border: 0; border-radius: 8px; padding: 10px 20px; font-weight: bold; margin-right: 8px; cursor: pointer; }
         .card { border: 1px solid #6B5427; border-radius: 12px; padding: 16px; margin-bottom: 12px; white-space: pre-line; }
         .password { position: relative; }
         .password input { padding-right: 52px; }
         .password button { position: absolute; top: 0; bottom: 10px; right: 0; margin: 0; padding: 0 14px; background: none; font-size: 18px; color: #F2D27E; }
+        details { margin-top: 24px; border-top: 1px solid #6B5427; padding-top: 12px; }
+        summary { cursor: pointer; color: #F2D27E; margin-bottom: 12px; }
     </style>
 </head>
 <body>
@@ -27,6 +30,16 @@
 <p id="message"></p>
 <div id="list"></div>
 
+<details id="account" hidden>
+    <summary>Change password</summary>
+    <input id="currentPassword" type="password" placeholder="Current password">
+    <input id="newPassword" type="password" placeholder="New password (8+ characters, letters and numbers)">
+    <input id="confirmPassword" type="password" placeholder="Confirm new password">
+    <label><input id="showPasswords" type="checkbox">Show passwords</label>
+    <p><button id="changeButton">Change password</button></p>
+    <p id="accountMessage"></p>
+</details>
+
 <script>
     let token = '';
     const $ = (id) => document.getElementById(id);
@@ -37,6 +50,11 @@
       $('password').type = hidden ? 'text' : 'password';
       $('eye').textContent = hidden ? '🙈' : '👁';
       $('eye').setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+    };
+
+    $('showPasswords').onchange = () => {
+      const type = $('showPasswords').checked ? 'text' : 'password';
+      ['currentPassword', 'newPassword', 'confirmPassword'].forEach((id) => { $(id).type = type; });
     };
 
     $('loginButton').onclick = async () => {
@@ -52,7 +70,37 @@
       }
       token = data.token;
       $('login').hidden = true;
+      $('account').hidden = false;
       load();
+    };
+
+    $('changeButton').onclick = async () => {
+      const next = $('newPassword').value;
+      if (!$('currentPassword').value) {
+        $('accountMessage').textContent = 'Enter your current password.';
+        return;
+      }
+      if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) {
+        $('accountMessage').textContent = 'The new password needs 8+ characters, with letters and numbers.';
+        return;
+      }
+      if (next !== $('confirmPassword').value) {
+        $('accountMessage').textContent = 'The new passwords do not match.';
+        return;
+      }
+      const response = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...auth() },
+        body: JSON.stringify({ currentPassword: $('currentPassword').value, newPassword: next })
+      });
+      if (response.ok) {
+        ['currentPassword', 'newPassword', 'confirmPassword'].forEach((id) => { $(id).value = ''; });
+        $('accountMessage').textContent = 'Password changed!';
+      } else if (response.status === 403) {
+        $('accountMessage').textContent = 'Your current password is wrong.';
+      } else {
+        $('accountMessage').textContent = 'Please check your details.';
+      }
     };
 
     async function load() {

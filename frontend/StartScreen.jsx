@@ -1,8 +1,56 @@
+import { useRef } from 'react';
 import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import GoldButton from './GoldButton';
+import SpotlightTour from './SpotlightTour';
 import { colors } from './theme';
 
-export default function StartScreen({ user, onCampaigns, onZakat, onNewCampaign, onSignUp, onLogin, onLogout, onRegisterMosque, onBack }) {
+// Wraps a button so the tour can find where it is on the screen
+function Spot({ spotRef, children }) {
+  return (
+    <View ref={spotRef} collapsable={false} style={styles.spot}>
+      {children}
+    </View>
+  );
+}
+
+export default function StartScreen({
+  user, tourOpen, onTourDone, onCampaigns, onZakat, onNewCampaign,
+  onSignUp, onLogin, onLogout, onRegisterMosque, onBack,
+}) {
+  const campaignsRef = useRef(null);
+  const zakatRef = useRef(null);
+  const newCampaignRef = useRef(null);
+  const loginRef = useRef(null);
+  const signUpRef = useRef(null);
+  const mosqueRef = useRef(null);
+
+  // inset: 14 skips the gap GoldButton keeps above itself
+  const button = (ref, title, text) => ({ ref, title, text, inset: 14 });
+
+  const steps = [
+    button(campaignsRef, 'View campaigns',
+      'See projects from approved mosques and how much each has raised. This is where you donate.'),
+    button(zakatRef, 'Zakat calculator',
+      'Enter your savings and the price of gold to see the Zakat you may owe.'),
+    ...(user
+      ? (user.role === 'MOSQUE_ADMIN'
+        ? [button(newCampaignRef, 'New campaign',
+          'Post a project for your mosque so donors can support it.')]
+        : [])
+      : [
+        button(loginRef, 'Log in', 'You need to be logged in to donate.'),
+        button(signUpRef, 'Create donor account',
+          'New here? Create an account to start giving.'),
+        button(mosqueRef, 'Register a mosque',
+          'Run a mosque? Register it here. Once approved, you can post campaigns.'),
+      ]),
+    {
+      rect: (width) => ({ x: width - 56, y: 36, w: 40, h: 40 }),
+      title: 'Settings',
+      text: 'Switch between dark and light mode, change your password, read About, or replay this tour.',
+    },
+  ];
+
   return (
     <ImageBackground source={require('./assets/background.png')} style={styles.fill} resizeMode="cover">
       <View style={[styles.content, { backgroundColor: colors.startShade }]}>
@@ -10,21 +58,33 @@ export default function StartScreen({ user, onCampaigns, onZakat, onNewCampaign,
           {user ? `Welcome, ${user.name}` : 'How would you like to continue?'}
         </Text>
 
-        <GoldButton label="View campaigns" onPress={onCampaigns} />
-        <GoldButton label="Zakat calculator" onPress={onZakat} />
+        <Spot spotRef={campaignsRef}>
+          <GoldButton label="View campaigns" onPress={onCampaigns} />
+        </Spot>
+        <Spot spotRef={zakatRef}>
+          <GoldButton label="Zakat calculator" onPress={onZakat} />
+        </Spot>
 
         {user ? (
           <>
             {user.role === 'MOSQUE_ADMIN' ? (
-              <GoldButton label="New campaign" onPress={onNewCampaign} />
+              <Spot spotRef={newCampaignRef}>
+                <GoldButton label="New campaign" onPress={onNewCampaign} />
+              </Spot>
             ) : null}
             <GoldButton label="Log out" onPress={onLogout} />
           </>
         ) : (
           <>
-            <GoldButton label="Log in" onPress={onLogin} />
-            <GoldButton label="Create donor account" onPress={onSignUp} />
-            <GoldButton label="Register a mosque" onPress={onRegisterMosque} />
+            <Spot spotRef={loginRef}>
+              <GoldButton label="Log in" onPress={onLogin} />
+            </Spot>
+            <Spot spotRef={signUpRef}>
+              <GoldButton label="Create donor account" onPress={onSignUp} />
+            </Spot>
+            <Spot spotRef={mosqueRef}>
+              <GoldButton label="Register a mosque" onPress={onRegisterMosque} />
+            </Spot>
           </>
         )}
 
@@ -32,6 +92,8 @@ export default function StartScreen({ user, onCampaigns, onZakat, onNewCampaign,
           <Text style={[styles.back, { color: colors.cream }]}>Back</Text>
         </Pressable>
       </View>
+
+      {tourOpen ? <SpotlightTour steps={steps} onDone={onTourDone} /> : null}
     </ImageBackground>
   );
 }
@@ -41,4 +103,5 @@ const styles = StyleSheet.create({
   content: { flex: 1, justifyContent: 'center', padding: 24 },
   heading: { fontFamily: 'serif', fontSize: 24, textAlign: 'center', marginBottom: 16 },
   back: { textAlign: 'center', marginTop: 24 },
+  spot: { width: '100%', maxWidth: 300, alignSelf: 'center' },
 });

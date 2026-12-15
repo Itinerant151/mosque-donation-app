@@ -40,6 +40,7 @@ public class User {
     }
 
     public void setRole(Role role) { this.role = role; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 
     public Long getId() { return id; }
     public String getName() { return name; }
