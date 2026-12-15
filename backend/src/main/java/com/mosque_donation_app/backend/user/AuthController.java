@@ -29,6 +29,9 @@ public class AuthController {
     record LoginRequest(String email, String password) {
     }
 
+    record ChangePasswordRequest(String currentPassword, String newPassword) {
+    }
+
     record UserResponse(Long id, String name, String email, Role role) {
         static UserResponse from(User user) {
             return new UserResponse(user.getId(), user.getName(), user.getEmail(), user.getRole());
@@ -75,5 +78,22 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal User user) {
         return UserResponse.from(user);
+    }
+
+    @PostMapping("/change-password")
+    public void changePassword(@RequestBody ChangePasswordRequest request,
+                               @AuthenticationPrincipal User user) {
+        if (request.currentPassword() == null || !Validation.password(request.newPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        // 403, not 401, so the app does not think the donor was logged out
+        if (!encoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (request.currentPassword().equals(request.newPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        user.setPasswordHash(encoder.encode(request.newPassword()));
+        users.save(user);
     }
 }
