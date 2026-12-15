@@ -14,29 +14,49 @@ function Spot({ spotRef, children }) {
 }
 
 export default function StartScreen({
-  user, tourOpen, onTourDone, onCampaigns, onZakat, onNewCampaign,
-  onSignUp, onLogin, onLogout, onRegisterMosque, onBack,
+  user, tourOpen, onTourDone, onCampaigns, onZakat, onNewCampaign, onMyCampaigns,
+  onMyDonations, onProfile, onSignUp, onLogin, onLogout, onRegisterMosque, onBack,
 }) {
   const campaignsRef = useRef(null);
   const zakatRef = useRef(null);
   const newCampaignRef = useRef(null);
+  const myCampaignsRef = useRef(null);
+  const myDonationsRef = useRef(null);
+  const profileRef = useRef(null);
   const loginRef = useRef(null);
   const signUpRef = useRef(null);
   const mosqueRef = useRef(null);
+
+  const isMosque = user?.role === 'MOSQUE_ADMIN';
 
   // inset: 14 skips the gap GoldButton keeps above itself
   const button = (ref, title, text) => ({ ref, title, text, inset: 14 });
 
   const steps = [
-    button(campaignsRef, 'View campaigns',
-      'See projects from approved mosques and how much each has raised. This is where you donate.'),
-    button(zakatRef, 'Zakat calculator',
-      'Enter your savings and the price of gold to see the Zakat you may owe.'),
+    // Mosques only work with their own campaigns, and the Zakat calculator is for donors
+    ...(isMosque
+      ? []
+      : [
+        button(campaignsRef, 'View campaigns',
+          'See projects from approved mosques and how much each has raised. This is where you donate.'),
+        button(zakatRef, 'Zakat calculator',
+          'Enter your savings and the price of gold to see the Zakat you may owe.'),
+      ]),
     ...(user
-      ? (user.role === 'MOSQUE_ADMIN'
-        ? [button(newCampaignRef, 'New campaign',
-          'Post a project for your mosque so donors can support it.')]
-        : [])
+      ? [
+        ...(isMosque
+          ? [
+            button(newCampaignRef, 'New campaign',
+              'Post a project for your mosque so donors can support it.'),
+            button(myCampaignsRef, 'My campaigns',
+              'See how each campaign is doing, and close one early if donations were made in person.'),
+          ]
+          : [
+            button(myDonationsRef, 'My donations', 'See everything you have given.'),
+          ]),
+        button(profileRef, 'My profile',
+          'See your account details and a summary of your activity. You can also change your name here.'),
+      ]
       : [
         button(loginRef, 'Log in', 'You need to be logged in to donate.'),
         button(signUpRef, 'Create donor account',
@@ -55,23 +75,39 @@ export default function StartScreen({
     <ImageBackground source={require('./assets/background.png')} style={styles.fill} resizeMode="cover">
       <View style={[styles.content, { backgroundColor: colors.startShade }]}>
         <Text style={[styles.heading, { color: colors.gold }]}>
-          {user ? `Welcome, ${user.name}` : 'How would you like to continue?'}
+          {user ? `Welcome, ${user.mosqueName || user.name}` : 'How would you like to continue?'}
         </Text>
 
-        <Spot spotRef={campaignsRef}>
-          <GoldButton label="View campaigns" onPress={onCampaigns} />
-        </Spot>
-        <Spot spotRef={zakatRef}>
-          <GoldButton label="Zakat calculator" onPress={onZakat} />
-        </Spot>
+        {isMosque ? null : (
+          <>
+            <Spot spotRef={campaignsRef}>
+              <GoldButton label="View campaigns" onPress={onCampaigns} />
+            </Spot>
+            <Spot spotRef={zakatRef}>
+              <GoldButton label="Zakat calculator" onPress={onZakat} />
+            </Spot>
+          </>
+        )}
 
         {user ? (
           <>
-            {user.role === 'MOSQUE_ADMIN' ? (
-              <Spot spotRef={newCampaignRef}>
-                <GoldButton label="New campaign" onPress={onNewCampaign} />
+            {isMosque ? (
+              <>
+                <Spot spotRef={newCampaignRef}>
+                  <GoldButton label="New campaign" onPress={onNewCampaign} />
+                </Spot>
+                <Spot spotRef={myCampaignsRef}>
+                  <GoldButton label="My campaigns" onPress={onMyCampaigns} />
+                </Spot>
+              </>
+            ) : (
+              <Spot spotRef={myDonationsRef}>
+                <GoldButton label="My donations" onPress={onMyDonations} />
               </Spot>
-            ) : null}
+            )}
+            <Spot spotRef={profileRef}>
+              <GoldButton label="My profile" onPress={onProfile} />
+            </Spot>
             <GoldButton label="Log out" onPress={onLogout} />
           </>
         ) : (

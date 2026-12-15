@@ -3,8 +3,11 @@ package com.mosque_donation_app.backend.donation;
 import com.mosque_donation_app.backend.campaign.Campaign;
 import com.mosque_donation_app.backend.campaign.CampaignRepository;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
+import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,10 +38,20 @@ public class DonationController {
     record StartedDonation(String reference, String paymentUrl) {
     }
 
+    record DonationStatus(String status) {
+    }
+
+    record HistoryItem(Long id, String campaign, String mosque, BigDecimal amount, Instant date) {
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StartedDonation start(@RequestBody NewDonation request,
                                  @AuthenticationPrincipal User user) {
+        // Only donors give; mosques and admins receive or manage
+        if (user.getRole() != Role.DONOR) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         BigDecimal amount = request.amount();
         if (request.campaignId() == null || amount == null || amount.scale() > 2
                 || amount.compareTo(BigDecimal.valueOf(100)) < 0
@@ -50,6 +63,12 @@ public class DonationController {
                 .filter(c -> c.isOpen() && c.getMosque() != null
                         && c.getMosque().getStatus() == MosqueStatus.APPROVED)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        // A campaign that has reached its target no longer takes donations
+        BigDecimal raised = donations.total(campaign, Donation.Status.SUCCESS);
+        if (raised.compareTo(campaign.getTargetAmount()) >= 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
 
         String reference = "SH-" + UUID.randomUUID();
         donations.save(new Donation(reference, amount, user, campaign, request.returnUrl()));
@@ -64,37 +83,75 @@ public class DonationController {
         return new StartedDonation(reference, paymentUrl);
     }
 
+    // The donor's own successful donations, newest first
+    @GetMapping("/mine")
+    public List<HistoryItem> mine(@AuthenticationPrincipal User user) {
+        return donations.findByDonorAndStatusOrderByCreatedAtDesc(user, Donation.Status.SUCCESS)
+                .stream()
+                .map(d -> new HistoryItem(d.getId(), d.getCampaign().getTitle(),
+                        d.getCampaign().getMosque() != null
+                                ? d.getCampaign().getMosque().getName() : "",
+                        d.getAmount(), d.getCreatedAt()))
+                .toList();
+    }
+
+    // The app asks this while the donor is paying; only the donor who made it can see it
+    @GetMapping("/{reference}/status")
+    public DonationStatus status(@PathVariable String reference,
+                                 @AuthenticationPrincipal User user) {
+        Donation donation = donations.findByReference(reference)
+                .filter(d -> d.getDonor() != null && d.getDonor().getId().equals(user.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        try {
+            confirm(donation);
+        } catch (RuntimeException e) {
+            // Paystack has nothing to report yet: the donation stays pending
+        }
+        return new DonationStatus(donation.getStatus().name());
+    }
+
     // Paystack sends the donor's browser here after payment
     @GetMapping(value = "/callback", produces = "text/html;charset=UTF-8")
     public String callback(@RequestParam String reference) {
         Donation donation = donations.findByReference(reference)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-
-        if (donation.getStatus() == Donation.Status.PENDING) {
-            PaystackClient.VerifyData result = paystack.verify(reference);
-            if ("success".equals(result.status()) && "NGN".equals(result.currency())
-                    && result.amount() == toKobo(donation.getAmount())) {
-                donation.setStatus(Donation.Status.SUCCESS);
-                donations.save(donation);
-            } else if ("failed".equals(result.status())) {
-                donation.setStatus(Donation.Status.FAILED);
-                donations.save(donation);
-            }
-        }
+        confirm(donation);
 
         boolean success = donation.getStatus() == Donation.Status.SUCCESS;
         String message = success
                 ? "JazakAllahu Khayran. Your donation has been received."
                 : "Your payment has not been confirmed.";
-        if (donation.getReturnUrl() == null) {
-            return "<p>" + message + "</p>";
+        String page = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                + "<style>body{background:#0E0E0E;color:#E8D5A8;font-family:sans-serif;"
+                + "text-align:center;padding:48px 20px;line-height:1.6}"
+                + "h2{color:#F2D27E;font-family:serif}"
+                + "a{display:inline-block;margin-top:20px;background:#F2D27E;color:#111;"
+                + "padding:12px 24px;border-radius:8px;font-weight:bold;text-decoration:none}"
+                + "</style></head><body><h2>" + message + "</h2>"
+                + "<p>Close this page to return to SadaqahHub.</p>";
+        if (donation.getReturnUrl() != null) {
+            page += "<a href=\"" + HtmlUtils.htmlEscape(donation.getReturnUrl()
+                    + "?status=" + (success ? "success" : "pending"))
+                    + "\">Return to SadaqahHub</a>";
         }
-        String link = HtmlUtils.htmlEscape(
-                donation.getReturnUrl() + "?status=" + (success ? "success" : "pending"));
-        return "<!DOCTYPE html><meta name=\"viewport\" content=\"width=device-width\">"
-                + "<p>" + message + "</p>"
-                + "<a id=\"back\" href=\"" + link + "\">Return to SadaqahHub</a>"
-                + "<script>location.href = document.getElementById('back').href;</script>";
+        return page + "</body></html>";
+    }
+
+    // Asks Paystack what happened and updates a pending donation
+    private void confirm(Donation donation) {
+        if (donation.getStatus() != Donation.Status.PENDING) {
+            return;
+        }
+        PaystackClient.VerifyData result = paystack.verify(donation.getReference());
+        if ("success".equals(result.status()) && "NGN".equals(result.currency())
+                && result.amount() == toKobo(donation.getAmount())) {
+            donation.setStatus(Donation.Status.SUCCESS);
+            donations.save(donation);
+        } else if ("failed".equals(result.status())) {
+            donation.setStatus(Donation.Status.FAILED);
+            donations.save(donation);
+        }
     }
 
     // Only ever send donors back to our own app

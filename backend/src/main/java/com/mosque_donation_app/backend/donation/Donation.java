@@ -49,7 +49,12 @@ public class Donation {
 
     public void setStatus(Status status) { this.status = status; }
 
+    public Long getId() { return id; }
+    public String getReference() { return reference; }
     public BigDecimal getAmount() { return amount; }
     public Status getStatus() { return status; }
+    public Instant getCreatedAt() { return createdAt; }
     public String getReturnUrl() { return returnUrl; }
+    public User getDonor() { return donor; }
+    public Campaign getCampaign() { return campaign; }
 }

@@ -2,19 +2,30 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ImageBackground, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import AboutScreen from './AboutScreen';
 import CampaignsScreen from './CampaignsScreen';
 import ChangePasswordScreen from './ChangePasswordScreen';
+import DonationHistoryScreen from './DonationHistoryScreen';
 import LoginScreen from './LoginScreen';
+import MosqueCampaignsScreen from './MosqueCampaignsScreen';
 import MosqueRegisterScreen from './MosqueRegisterScreen';
 import NewCampaignScreen from './NewCampaignScreen';
+import ProfileScreen from './ProfileScreen';
 import SettingsScreen from './SettingsScreen';
 import SignUpScreen from './SignUpScreen';
 import StartScreen from './StartScreen';
 import { applyTheme, colors } from './theme';
 import WelcomeScreen from './WelcomeScreen';
 import ZakatScreen from './ZakatScreen';
+
+// Each account has its own "tour seen" flag; visitors who are not logged in share one
+function guideKey(data) {
+  const who = data?.user?.id ?? data?.user?.email;
+  if (who === undefined || who === null) return 'guideSeen';
+  // SecureStore keys may only contain letters, digits, ".", "-" and "_"
+  return `guideSeen_${String(who).replace(/[^A-Za-z0-9._-]/g, '_')}`;
+}
 
 export default function App() {
   const [page, setPage] = useState('welcome');
@@ -25,7 +36,7 @@ export default function App() {
   const [settingsFrom, setSettingsFrom] = useState('start'); // where Back goes from Settings
   const goStart = () => setPage('start');
 
-  // Remember whether this phone has already seen the tour
+  // Remember whether this phone has already shown the tour to a visitor who is not logged in
   useEffect(() => {
     async function checkTour() {
       try {
@@ -37,14 +48,49 @@ export default function App() {
     checkTour();
   }, []);
 
+  // Makes the phone's Back button move between screens instead of closing the app
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tour) {
+        finishTour();
+        return true;
+      }
+      if (page === 'welcome') return false; // let the phone leave the app
+      if (page === 'start') setPage('welcome');
+      else if (page === 'settings') setPage(settingsFrom);
+      else if (page === 'changePassword' || page === 'about') setPage('settings');
+      else goStart();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [page, tour, settingsFrom, session]);
+
   async function finishTour() {
     setTour(false);
     setTourSeen(true);
     try {
-      await SecureStore.setItemAsync('guideSeen', 'yes');
+      await SecureStore.setItemAsync(guideKey(session), 'yes');
     } catch {
       // storage is not available (for example in a browser): the tour may show again
     }
+  }
+
+  // After logging in, show the tour if this account has not seen it yet
+  async function handleLogin(data) {
+    setSession(data);
+    goStart();
+    let seen = false;
+    try {
+      seen = (await SecureStore.getItemAsync(guideKey(data))) === 'yes';
+    } catch {
+      seen = false;
+    }
+    if (!seen) setTour(true);
+  }
+
+  // Keeps the welcome message in step when the person edits their name
+  function handleNameChanged(name) {
+    setSession((current) => (current ? { ...current, user: { ...current.user, name } } : current));
   }
 
   function toggleMode() {
@@ -63,6 +109,7 @@ export default function App() {
       return (
         <CampaignsScreen
           token={session?.token}
+          user={session?.user}
           onLogin={() => setPage('login')}
           onBack={goStart}
         />
@@ -70,6 +117,21 @@ export default function App() {
     }
     if (page === 'zakat') return <ZakatScreen onBack={goStart} />;
     if (page === 'newCampaign') return <NewCampaignScreen token={session?.token} onBack={goStart} />;
+    if (page === 'myCampaigns') {
+      return <MosqueCampaignsScreen token={session?.token} onBack={goStart} />;
+    }
+    if (page === 'myDonations') {
+      return <DonationHistoryScreen token={session?.token} onBack={goStart} />;
+    }
+    if (page === 'profile') {
+      return (
+        <ProfileScreen
+          token={session?.token}
+          onNameChanged={handleNameChanged}
+          onBack={goStart}
+        />
+      );
+    }
     if (page === 'changePassword') {
       return <ChangePasswordScreen token={session?.token} onBack={() => setPage('settings')} />;
     }
@@ -96,10 +158,7 @@ export default function App() {
       return (
         <LoginScreen
           onBack={goStart}
-          onLogin={(data) => {
-            setSession(data);
-            goStart();
-          }}
+          onLogin={handleLogin}
         />
       );
     }
@@ -112,6 +171,9 @@ export default function App() {
           onCampaigns={() => setPage('campaigns')}
           onZakat={() => setPage('zakat')}
           onNewCampaign={() => setPage('newCampaign')}
+          onMyCampaigns={() => setPage('myCampaigns')}
+          onMyDonations={() => setPage('myDonations')}
+          onProfile={() => setPage('profile')}
           onSignUp={() => setPage('signup')}
           onLogin={() => setPage('login')}
           onLogout={() => setSession(null)}

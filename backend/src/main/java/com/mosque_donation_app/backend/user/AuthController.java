@@ -1,5 +1,8 @@
 package com.mosque_donation_app.backend.user;
 
+import com.mosque_donation_app.backend.mosque.Mosque;
+import com.mosque_donation_app.backend.mosque.MosqueRepository;
+import com.mosque_donation_app.backend.mosque.MosqueStatus;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,10 +20,13 @@ public class AuthController {
 
     private final UserRepository users;
     private final PasswordEncoder encoder;
+    private final MosqueRepository mosques;
 
-    public AuthController(UserRepository users, PasswordEncoder encoder) {
+    public AuthController(UserRepository users, PasswordEncoder encoder,
+                          MosqueRepository mosques) {
         this.users = users;
         this.encoder = encoder;
+        this.mosques = mosques;
     }
 
     record RegisterRequest(String name, String email, String password) {
@@ -32,13 +38,25 @@ public class AuthController {
     record ChangePasswordRequest(String currentPassword, String newPassword) {
     }
 
-    record UserResponse(Long id, String name, String email, Role role) {
-        static UserResponse from(User user) {
-            return new UserResponse(user.getId(), user.getName(), user.getEmail(), user.getRole());
+    // mosqueName is only filled in for a mosque representative
+    record UserResponse(Long id, String name, String email, Role role, String mosqueName) {
+        static UserResponse from(User user, String mosqueName) {
+            return new UserResponse(user.getId(), user.getName(), user.getEmail(),
+                    user.getRole(), mosqueName);
         }
     }
 
     record LoginResponse(String token, UserResponse user) {
+    }
+
+    private UserResponse respond(User user) {
+        String mosqueName = null;
+        if (user.getRole() == Role.MOSQUE_ADMIN) {
+            mosqueName = mosques.findFirstByRepresentativeAndStatus(user, MosqueStatus.APPROVED)
+                    .map(Mosque::getName)
+                    .orElse(null);
+        }
+        return UserResponse.from(user, mosqueName);
     }
 
     @PostMapping("/register")
@@ -55,7 +73,7 @@ public class AuthController {
         }
         User user = users.save(new User(request.name().trim(), email,
                 encoder.encode(request.password()), Role.DONOR));
-        return UserResponse.from(user);
+        return respond(user);
     }
 
     @PostMapping("/login")
@@ -72,12 +90,12 @@ public class AuthController {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         user.setToken(Tokens.hash(token), Instant.now().plus(Duration.ofDays(7)));
         users.save(user);
-        return new LoginResponse(token, UserResponse.from(user));
+        return new LoginResponse(token, respond(user));
     }
 
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal User user) {
-        return UserResponse.from(user);
+        return respond(user);
     }
 
     @PostMapping("/change-password")
