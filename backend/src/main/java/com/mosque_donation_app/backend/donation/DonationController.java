@@ -2,6 +2,8 @@ package com.mosque_donation_app.backend.donation;
 
 import com.mosque_donation_app.backend.campaign.Campaign;
 import com.mosque_donation_app.backend.campaign.CampaignRepository;
+import com.mosque_donation_app.backend.mosque.Mosque;
+import com.mosque_donation_app.backend.mosque.MosqueRepository;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
@@ -23,16 +25,19 @@ public class DonationController {
 
     private final DonationRepository donations;
     private final CampaignRepository campaigns;
+    private final MosqueRepository mosques;
     private final PaystackClient paystack;
 
     public DonationController(DonationRepository donations, CampaignRepository campaigns,
-                              PaystackClient paystack) {
+                              MosqueRepository mosques, PaystackClient paystack) {
         this.donations = donations;
         this.campaigns = campaigns;
+        this.mosques = mosques;
         this.paystack = paystack;
     }
 
-    record NewDonation(Long campaignId, BigDecimal amount, String returnUrl) {
+    // anonymous is optional: leaving it out means the donor's name is shown
+    record NewDonation(Long campaignId, BigDecimal amount, String returnUrl, Boolean anonymous) {
     }
 
     record StartedDonation(String reference, String paymentUrl) {
@@ -41,7 +46,12 @@ public class DonationController {
     record DonationStatus(String status) {
     }
 
-    record HistoryItem(Long id, String campaign, String mosque, BigDecimal amount, Instant date) {
+    record HistoryItem(Long id, String campaign, String mosque, BigDecimal amount, Instant date,
+                       boolean anonymous) {
+    }
+
+    // What a mosque sees about a gift: never the donor's email
+    record ReceivedItem(Long id, String campaign, String donor, BigDecimal amount, Instant date) {
     }
 
     @PostMapping
@@ -70,8 +80,10 @@ public class DonationController {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
 
+        boolean anonymous = Boolean.TRUE.equals(request.anonymous());
         String reference = "SH-" + UUID.randomUUID();
-        donations.save(new Donation(reference, amount, user, campaign, request.returnUrl()));
+        donations.save(new Donation(reference, amount, user, campaign, request.returnUrl(),
+                anonymous));
 
         // Uses the same address the app used to reach the backend
         String callbackUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
@@ -91,6 +103,24 @@ public class DonationController {
                 .map(d -> new HistoryItem(d.getId(), d.getCampaign().getTitle(),
                         d.getCampaign().getMosque() != null
                                 ? d.getCampaign().getMosque().getName() : "",
+                        d.getAmount(), d.getCreatedAt(), d.isAnonymous()))
+                .toList();
+    }
+
+    // Gifts to the logged-in mosque's own campaigns; anonymous donors stay anonymous
+    @GetMapping("/received")
+    public List<ReceivedItem> received(@AuthenticationPrincipal User user) {
+        if (user.getRole() != Role.MOSQUE_ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        Mosque mosque = mosques.findFirstByRepresentativeAndStatus(user, MosqueStatus.APPROVED)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        return donations.findByCampaign_MosqueAndStatusOrderByCreatedAtDesc(
+                        mosque, Donation.Status.SUCCESS)
+                .stream()
+                .map(d -> new ReceivedItem(d.getId(), d.getCampaign().getTitle(),
+                        d.isAnonymous() || d.getDonor() == null
+                                ? "Anonymous" : d.getDonor().getName(),
                         d.getAmount(), d.getCreatedAt()))
                 .toList();
     }

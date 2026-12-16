@@ -2,8 +2,8 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, AppState, FlatList, Modal, Platform, Pressable, StyleSheet, Text,
-  TextInput, View,
+  ActivityIndicator, AppState, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet,
+  Switch, Text, TextInput, View,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { API_URL } from './config';
@@ -12,6 +12,7 @@ import { colors, shared } from './theme';
 
 function CampaignCard({ item, token, user, onLogin, onPaid }) {
   const [amount, setAmount] = useState('');
+  const [anonymous, setAnonymous] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState('');
   const [webUrl, setWebUrl] = useState(''); // the payment page shown inside the app
   const [reference, setReference] = useState('');
@@ -77,7 +78,7 @@ function CampaignCard({ item, token, user, onLogin, onPaid }) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ campaignId: item.id, amount: value, returnUrl }),
+        body: JSON.stringify({ campaignId: item.id, amount: value, returnUrl, anonymous }),
       });
       if (response.status === 401) {
         setMessage('Please log in again.');
@@ -157,6 +158,15 @@ function CampaignCard({ item, token, user, onLogin, onPaid }) {
         <TextInput style={shared.input} placeholder="Amount (₦)"
           placeholderTextColor={colors.placeholder} value={amount}
           onChangeText={setAmount} keyboardType="numeric" />
+        <View style={styles.anonRow}>
+          <Text style={styles.text}>Give anonymously</Text>
+          <Switch value={anonymous} onValueChange={setAnonymous}
+            trackColor={{ false: colors.goldDark, true: colors.gold }}
+            thumbColor={colors.cream} />
+        </View>
+        {anonymous ? (
+          <Text style={styles.hint}>The mosque will see "Anonymous" instead of your name.</Text>
+        ) : null}
         <GoldButton label="Donate" onPress={donate} />
       </>
     );
@@ -213,6 +223,8 @@ export default function CampaignsScreen({ token, user, onLogin, onBack }) {
   const [campaigns, setCampaigns] = useState([]);
   const [message, setMessage] = useState('Loading...');
   const [notice, setNotice] = useState('');
+  const [query, setQuery] = useState('');
+  const [country, setCountry] = useState('');
   const styles = makeStyles();
 
   function load() {
@@ -241,13 +253,49 @@ export default function CampaignsScreen({ token, user, onLogin, onBack }) {
     return () => subscription.remove();
   }, []);
 
+  // The countries that have open campaigns, for the filter chips
+  const countries = [...new Set(campaigns.map((c) => c.country).filter(Boolean))].sort();
+  // If the chosen country has no campaigns any more (for example one just completed), ignore it
+  const activeCountry = countries.includes(country) ? country : '';
+  const search = query.trim().toLowerCase();
+  const shown = campaigns.filter((c) => {
+    if (activeCountry && c.country !== activeCountry) return false;
+    const text = `${c.title} ${c.description} ${c.mosqueName} ${c.city} ${c.country}`.toLowerCase();
+    return text.includes(search);
+  });
+  const noMatches = campaigns.length > 0 && shown.length === 0;
+
   return (
     <View style={[shared.screen, styles.top]}>
       <Text style={shared.heading}>Campaigns</Text>
       {notice ? <Text style={[shared.message, styles.status]}>{notice}</Text> : null}
       {message ? <Text style={shared.message}>{message}</Text> : null}
+
+      {campaigns.length > 0 ? (
+        <>
+          <TextInput style={shared.input} placeholder="Search by mosque, city or country"
+            placeholderTextColor={colors.placeholder} value={query}
+            onChangeText={setQuery} autoCapitalize="none" />
+          {countries.length > 1 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              style={styles.chips} keyboardShouldPersistTaps="handled">
+              {['', ...countries].map((name) => {
+                const on = name === activeCountry;
+                return (
+                  <Pressable key={name || 'all'} onPress={() => setCountry(name)}
+                    style={[styles.chip, on && styles.chipOn]}>
+                    <Text style={on ? styles.chipTextOn : styles.chipText}>{name || 'All'}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : null}
+        </>
+      ) : null}
+      {noMatches ? <Text style={shared.message}>No campaigns match your search.</Text> : null}
+
       <FlatList
-        data={campaigns}
+        data={shown}
         keyExtractor={(item) => String(item.id)}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
@@ -276,10 +324,22 @@ const makeStyles = () => StyleSheet.create({
   },
   bar: { height: '100%', backgroundColor: colors.gold },
   target: { marginBottom: 12 },
+  anonRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginBottom: 8,
+  },
   loading: { marginTop: 8, alignItems: 'center' },
-  hint: { color: colors.placeholder, textAlign: 'center', marginTop: 4 },
+  hint: { color: colors.placeholder, textAlign: 'center', marginTop: 4, marginBottom: 6 },
   cancel: { color: colors.gold, marginTop: 10, textDecorationLine: 'underline' },
   status: { color: colors.gold, fontWeight: 'bold' },
+  chips: { flexGrow: 0, marginBottom: 12 },
+  chip: {
+    borderWidth: 1, borderColor: colors.goldDark, borderRadius: 16,
+    paddingHorizontal: 14, paddingVertical: 6, marginRight: 8,
+  },
+  chipOn: { backgroundColor: colors.gold },
+  chipText: { color: colors.cream },
+  chipTextOn: { color: '#111', fontWeight: 'bold' },
   payment: { flex: 1, backgroundColor: colors.background },
   paymentBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
