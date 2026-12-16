@@ -11,6 +11,7 @@ import LoginScreen from './LoginScreen';
 import MosqueCampaignsScreen from './MosqueCampaignsScreen';
 import MosqueRegisterScreen from './MosqueRegisterScreen';
 import NewCampaignScreen from './NewCampaignScreen';
+import PayoutScreen from './PayoutScreen';
 import ProfileScreen from './ProfileScreen';
 import SettingsScreen from './SettingsScreen';
 import SignUpScreen from './SignUpScreen';
@@ -122,6 +123,9 @@ export default function App() {
     if (page === 'myCampaigns') {
       return <MosqueCampaignsScreen token={session?.token} onBack={goStart} />;
     }
+    if (page === 'payouts') {
+      return <PayoutScreen token={session?.token} onBack={goStart} />;
+    }
     if (page === 'myDonations') {
       return <DonationHistoryScreen token={session?.token} onBack={goStart} />;
     }
@@ -174,6 +178,7 @@ export default function App() {
           onZakat={() => setPage('zakat')}
           onNewCampaign={() => setPage('newCampaign')}
           onMyCampaigns={() => setPage('myCampaigns')}
+          onPayouts={() => setPage('payouts')}
           onMyDonations={() => setPage('myDonations')}
           onProfile={() => setPage('profile')}
           onSignUp={() => setPage('signup')}

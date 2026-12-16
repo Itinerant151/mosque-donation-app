@@ -33,6 +33,18 @@ public class Donation {
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean anonymous;
 
+    // True for money the mosque received in person and recorded itself (no Paystack payment)
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean offline;
+
+    // For offline gifts only: who gave (optional) and a note from the mosque (optional)
+    private String donorName;
+    private String note;
+
+    // Set when the mosque voids an offline entry. A voided entry keeps its row and its reason,
+    // and is marked FAILED so that it no longer counts toward any total.
+    private String voidReason;
+
     @ManyToOne
     private User donor;
 
@@ -52,7 +64,28 @@ public class Donation {
         this.anonymous = anonymous;
     }
 
+    // A gift the mosque received in person: it has no donor account and is already paid
+    public static Donation offline(String reference, BigDecimal amount, Campaign campaign,
+                                   String donorName, String note) {
+        Donation donation = new Donation();
+        donation.reference = reference;
+        donation.amount = amount;
+        donation.campaign = campaign;
+        donation.donorName = donorName;
+        donation.note = note;
+        donation.offline = true;
+        donation.status = Status.SUCCESS;
+        return donation;
+    }
+
     public void setStatus(Status status) { this.status = status; }
+
+    public void markVoided(String reason) {
+        this.status = Status.FAILED;
+        this.voidReason = reason;
+    }
+
+    public boolean isVoided() { return voidReason != null; }
 
     public Long getId() { return id; }
     public String getReference() { return reference; }
@@ -61,6 +94,10 @@ public class Donation {
     public Instant getCreatedAt() { return createdAt; }
     public String getReturnUrl() { return returnUrl; }
     public boolean isAnonymous() { return anonymous; }
+    public boolean isOffline() { return offline; }
+    public String getDonorName() { return donorName; }
+    public String getNote() { return note; }
+    public String getVoidReason() { return voidReason; }
     public User getDonor() { return donor; }
     public Campaign getCampaign() { return campaign; }
 }

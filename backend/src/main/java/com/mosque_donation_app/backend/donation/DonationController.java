@@ -40,6 +40,13 @@ public class DonationController {
     record NewDonation(Long campaignId, BigDecimal amount, String returnUrl, Boolean anonymous) {
     }
 
+    // Money a mosque received in person
+    record NewOfflineDonation(Long campaignId, BigDecimal amount, String donorName, String note) {
+    }
+
+    record VoidRequest(String reason) {
+    }
+
     record StartedDonation(String reference, String paymentUrl) {
     }
 
@@ -51,7 +58,8 @@ public class DonationController {
     }
 
     // What a mosque sees about a gift: never the donor's email
-    record ReceivedItem(Long id, String campaign, String donor, BigDecimal amount, Instant date) {
+    record ReceivedItem(Long id, String campaign, String donor, BigDecimal amount, Instant date,
+                        boolean offline, boolean voided, String note, String voidReason) {
     }
 
     @PostMapping
@@ -95,6 +103,55 @@ public class DonationController {
         return new StartedDonation(reference, paymentUrl);
     }
 
+    // A mosque records money it received in person, on one of its own open campaigns
+    @PostMapping("/offline")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReceivedItem recordOffline(@RequestBody NewOfflineDonation request,
+                                      @AuthenticationPrincipal User user) {
+        Mosque mosque = approvedMosque(user);
+        BigDecimal amount = request.amount();
+        String donorName = clean(request.donorName());
+        String note = clean(request.note());
+        if (request.campaignId() == null || amount == null || amount.scale() > 2
+                || amount.signum() <= 0
+                || amount.compareTo(BigDecimal.valueOf(10_000_000)) > 0
+                || (donorName != null && donorName.length() > 100)
+                || (note != null && note.length() > 255)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        // The mosque comes from who is logged in, so nobody can record for another mosque
+        Campaign campaign = campaigns.findById(request.campaignId())
+                .filter(c -> c.getMosque() != null && c.getMosque().getId().equals(mosque.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!campaign.isOpen()
+                || donations.total(campaign, Donation.Status.SUCCESS)
+                .compareTo(campaign.getTargetAmount()) >= 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        Donation saved = donations.save(Donation.offline(
+                "OFF-" + UUID.randomUUID(), amount, campaign, donorName, note));
+        return toReceived(saved);
+    }
+
+    // Offline entries are never deleted: a mistake is voided, with a reason that stays visible
+    @PostMapping("/{id}/void")
+    public ReceivedItem voidOffline(@PathVariable Long id, @RequestBody VoidRequest request,
+                                    @AuthenticationPrincipal User user) {
+        Mosque mosque = approvedMosque(user);
+        String reason = clean(request.reason());
+        if (reason == null || reason.length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        Donation donation = donations.findById(id)
+                .filter(d -> d.isOffline() && d.getStatus() == Donation.Status.SUCCESS
+                        && d.getCampaign() != null && d.getCampaign().getMosque() != null
+                        && d.getCampaign().getMosque().getId().equals(mosque.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        donation.markVoided(reason);
+        donations.save(donation);
+        return toReceived(donation);
+    }
+
     // The donor's own successful donations, newest first
     @GetMapping("/mine")
     public List<HistoryItem> mine(@AuthenticationPrincipal User user) {
@@ -107,21 +164,14 @@ public class DonationController {
                 .toList();
     }
 
-    // Gifts to the logged-in mosque's own campaigns; anonymous donors stay anonymous
+    // Gifts to the logged-in mosque's own campaigns, including its offline entries and voided ones
     @GetMapping("/received")
     public List<ReceivedItem> received(@AuthenticationPrincipal User user) {
-        if (user.getRole() != Role.MOSQUE_ADMIN) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        Mosque mosque = mosques.findFirstByRepresentativeAndStatus(user, MosqueStatus.APPROVED)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-        return donations.findByCampaign_MosqueAndStatusOrderByCreatedAtDesc(
-                        mosque, Donation.Status.SUCCESS)
+        Mosque mosque = approvedMosque(user);
+        return donations.findByCampaign_MosqueOrderByCreatedAtDesc(mosque)
                 .stream()
-                .map(d -> new ReceivedItem(d.getId(), d.getCampaign().getTitle(),
-                        d.isAnonymous() || d.getDonor() == null
-                                ? "Anonymous" : d.getDonor().getName(),
-                        d.getAmount(), d.getCreatedAt()))
+                .filter(d -> d.getStatus() == Donation.Status.SUCCESS || d.isVoided())
+                .map(DonationController::toReceived)
                 .toList();
     }
 
@@ -182,6 +232,31 @@ public class DonationController {
             donation.setStatus(Donation.Status.FAILED);
             donations.save(donation);
         }
+    }
+
+    // The mosque of the logged-in representative; anyone else is turned away
+    private Mosque approvedMosque(User user) {
+        if (user.getRole() != Role.MOSQUE_ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return mosques.findFirstByRepresentativeAndStatus(user, MosqueStatus.APPROVED)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+    }
+
+    private static ReceivedItem toReceived(Donation d) {
+        String donor;
+        if (d.isOffline()) {
+            donor = d.getDonorName() != null ? d.getDonorName() : "Not recorded";
+        } else {
+            donor = d.isAnonymous() || d.getDonor() == null ? "Anonymous" : d.getDonor().getName();
+        }
+        return new ReceivedItem(d.getId(), d.getCampaign().getTitle(), donor, d.getAmount(),
+                d.getCreatedAt(), d.isOffline(), d.isVoided(), d.getNote(), d.getVoidReason());
+    }
+
+    // Trims the text; empty text becomes null
+    private static String clean(String text) {
+        return text == null || text.isBlank() ? null : text.trim();
     }
 
     // Only ever send donors back to our own app
