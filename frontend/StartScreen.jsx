@@ -15,12 +15,13 @@ function Spot({ spotRef, children }) {
 
 export default function StartScreen({
   user, tourOpen, onTourDone, onCampaigns, onZakat, onNewCampaign, onMyCampaigns,
-  onMyDonations, onProfile, onSignUp, onLogin, onLogout, onRegisterMosque, onBack,
+  onPayouts, onMyDonations, onProfile, onSignUp, onLogin, onLogout, onRegisterMosque, onBack,
 }) {
   const campaignsRef = useRef(null);
   const zakatRef = useRef(null);
   const newCampaignRef = useRef(null);
   const myCampaignsRef = useRef(null);
+  const payoutsRef = useRef(null);
   const myDonationsRef = useRef(null);
   const profileRef = useRef(null);
   const loginRef = useRef(null);
@@ -49,7 +50,9 @@ export default function StartScreen({
             button(newCampaignRef, 'New campaign',
               'Post a project for your mosque so donors can support it.'),
             button(myCampaignsRef, 'My campaigns',
-              'See how each campaign is doing, and close one early if donations were made in person.'),
+              'See how each campaign is doing, record donations received in person, and close a campaign early.'),
+            button(payoutsRef, 'Withdrawals',
+              'See the money donated online to your mosque and withdraw it to your bank account.'),
           ]
           : [
             button(myDonationsRef, 'My donations', 'See everything you have given.'),
@@ -98,6 +101,9 @@ export default function StartScreen({
                 </Spot>
                 <Spot spotRef={myCampaignsRef}>
                   <GoldButton label="My campaigns" onPress={onMyCampaigns} />
+                </Spot>
+                <Spot spotRef={payoutsRef}>
+                  <GoldButton label="Withdrawals" onPress={onPayouts} />
                 </Spot>
               </>
             ) : (

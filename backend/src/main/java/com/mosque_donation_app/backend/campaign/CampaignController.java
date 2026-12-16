@@ -32,19 +32,21 @@ public class CampaignController {
     record NewCampaign(String title, String description, BigDecimal targetAmount) {
     }
 
-    // Only what donors should see, never the representative's account
+    // Only what donors should see, never the representative's account.
+    // offline is the part of raised that the mosque recorded itself (cash received in person).
     record CampaignResponse(Long id, String title, String description, BigDecimal targetAmount,
-                            BigDecimal raised, String mosqueName, String city, String country) {
-        static CampaignResponse from(Campaign c, BigDecimal raised) {
+                            BigDecimal raised, BigDecimal offline, String mosqueName, String city,
+                            String country) {
+        static CampaignResponse from(Campaign c, BigDecimal raised, BigDecimal offline) {
             Mosque m = c.getMosque();
             return new CampaignResponse(c.getId(), c.getTitle(), c.getDescription(),
-                    c.getTargetAmount(), raised, m.getName(), m.getCity(), m.getCountry());
+                    c.getTargetAmount(), raised, offline, m.getName(), m.getCity(), m.getCountry());
         }
     }
 
     // What a mosque sees about its own campaigns, including finished ones
     record MyCampaign(Long id, String title, BigDecimal targetAmount, BigDecimal raised,
-                      String status) {
+                      BigDecimal offline, String status) {
     }
 
     // Donors only see campaigns that are open and have not reached their target
@@ -52,7 +54,7 @@ public class CampaignController {
     public List<CampaignResponse> list() {
         return campaigns.findByMosque_Status(MosqueStatus.APPROVED).stream()
                 .filter(Campaign::isOpen)
-                .map(c -> CampaignResponse.from(c, raised(c)))
+                .map(c -> CampaignResponse.from(c, raised(c), offline(c)))
                 .filter(c -> c.raised().compareTo(c.targetAmount()) < 0)
                 .toList();
     }
@@ -64,7 +66,7 @@ public class CampaignController {
                 .map(c -> {
                     BigDecimal raised = raised(c);
                     return new MyCampaign(c.getId(), c.getTitle(), c.getTargetAmount(), raised,
-                            statusOf(c, raised));
+                            offline(c), statusOf(c, raised));
                 })
                 .toList();
     }
@@ -83,7 +85,7 @@ public class CampaignController {
         Mosque mosque = approvedMosque(user);
         Campaign saved = campaigns.save(new Campaign(
                 request.title(), request.description(), request.targetAmount(), mosque));
-        return CampaignResponse.from(saved, BigDecimal.ZERO);
+        return CampaignResponse.from(saved, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
     // A mosque can close its own campaign early, for example after offline payments
@@ -104,6 +106,10 @@ public class CampaignController {
 
     private BigDecimal raised(Campaign campaign) {
         return donations.total(campaign, Donation.Status.SUCCESS);
+    }
+
+    private BigDecimal offline(Campaign campaign) {
+        return donations.offlineTotal(campaign, Donation.Status.SUCCESS);
     }
 
     private static String statusOf(Campaign campaign, BigDecimal raised) {

@@ -184,6 +184,11 @@ function CampaignCard({ item, token, user, onLogin, onPaid }) {
       <Text style={[styles.text, styles.target]}>
         ₦{raised.toLocaleString()} raised of ₦{item.targetAmount.toLocaleString()}
       </Text>
+      {Number(item.offline) > 0 ? (
+        <Text style={styles.offlineNote}>
+          ₦{Number(item.offline).toLocaleString()} of this was recorded by the mosque
+        </Text>
+      ) : null}
 
       {renderAction()}
       {message ? <Text style={[shared.message, styles.status]}>{message}</Text> : null}
@@ -324,6 +329,7 @@ const makeStyles = () => StyleSheet.create({
   },
   bar: { height: '100%', backgroundColor: colors.gold },
   target: { marginBottom: 12 },
+  offlineNote: { color: colors.placeholder, fontSize: 13, marginTop: -8, marginBottom: 12 },
   anonRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     marginBottom: 8,
