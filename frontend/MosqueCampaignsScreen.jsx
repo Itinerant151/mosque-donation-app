@@ -15,6 +15,8 @@ export default function MosqueCampaignsScreen({ token, onBack }) {
   const [items, setItems] = useState([]);
   const [message, setMessage] = useState('Loading...');
   const [confirmId, setConfirmId] = useState(null);
+  const [received, setReceived] = useState([]);
+  const [receivedMessage, setReceivedMessage] = useState('');
   const styles = makeStyles();
 
   function load() {
@@ -30,8 +32,23 @@ export default function MosqueCampaignsScreen({ token, onBack }) {
       .catch(() => setMessage('Could not load your campaigns.'));
   }
 
+  // Gifts made to this mosque's campaigns; anonymous donors arrive as "Anonymous"
+  function loadReceived() {
+    fetch(`${API_URL}/api/donations/received`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then((data) => {
+        setReceived(data);
+        setReceivedMessage('');
+      })
+      .catch(() => setReceivedMessage('Could not load the donations received.'));
+  }
+
   useEffect(() => {
     load();
+    loadReceived();
   }, []);
 
   async function closeCampaign(id) {
@@ -83,6 +100,7 @@ export default function MosqueCampaignsScreen({ token, onBack }) {
 
   const active = items.filter((item) => item.status === 'ACTIVE');
   const finished = items.filter((item) => item.status !== 'ACTIVE');
+  const receivedTotal = received.reduce((sum, gift) => sum + Number(gift.amount), 0);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -94,6 +112,25 @@ export default function MosqueCampaignsScreen({ token, onBack }) {
 
       {finished.length ? <Text style={styles.section}>HISTORY</Text> : null}
       {finished.map(renderCard)}
+
+      <Text style={styles.section}>DONATIONS RECEIVED</Text>
+      {receivedMessage ? <Text style={shared.message}>{receivedMessage}</Text> : null}
+      {!receivedMessage && received.length === 0 ? (
+        <Text style={styles.empty}>No donations received yet.</Text>
+      ) : null}
+      {received.length ? (
+        <Text style={styles.receivedTotal}>
+          {received.length} {received.length === 1 ? 'donation' : 'donations'} · {money(receivedTotal)}
+        </Text>
+      ) : null}
+      {received.map((gift) => (
+        <View key={gift.id} style={styles.card}>
+          <Text style={styles.amount}>{money(gift.amount)}</Text>
+          <Text style={styles.text}>From {gift.donor}</Text>
+          <Text style={styles.status}>{gift.campaign}</Text>
+          <Text style={styles.status}>{new Date(gift.date).toLocaleDateString()}</Text>
+        </View>
+      ))}
 
       <Pressable onPress={onBack}>
         <Text style={shared.message}>Back</Text>
@@ -110,8 +147,11 @@ const makeStyles = () => StyleSheet.create({
     padding: 16, marginBottom: 12, backgroundColor: colors.card,
   },
   title: { fontFamily: 'serif', fontSize: 20, color: colors.gold, marginBottom: 2 },
+  amount: { fontFamily: 'serif', fontSize: 22, color: colors.gold, marginBottom: 4 },
   status: { color: colors.placeholder, marginBottom: 4 },
   text: { color: colors.cream, lineHeight: 22 },
+  empty: { color: colors.placeholder, marginBottom: 12 },
+  receivedTotal: { color: colors.cream, marginBottom: 12 },
   track: {
     height: 10, borderRadius: 5, borderWidth: 1, borderColor: colors.goldDark,
     overflow: 'hidden', marginTop: 10, marginBottom: 6,

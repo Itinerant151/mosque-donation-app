@@ -29,6 +29,10 @@ public class Donation {
     // Where to send the donor after payment
     private String returnUrl;
 
+    // When true, the mosque sees "Anonymous" instead of the donor's name
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean anonymous;
+
     @ManyToOne
     private User donor;
 
@@ -39,12 +43,13 @@ public class Donation {
     }
 
     public Donation(String reference, BigDecimal amount, User donor, Campaign campaign,
-                    String returnUrl) {
+                    String returnUrl, boolean anonymous) {
         this.reference = reference;
         this.amount = amount;
         this.donor = donor;
         this.campaign = campaign;
         this.returnUrl = returnUrl;
+        this.anonymous = anonymous;
     }
 
     public void setStatus(Status status) { this.status = status; }
@@ -55,6 +60,7 @@ public class Donation {
     public Status getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public String getReturnUrl() { return returnUrl; }
+    public boolean isAnonymous() { return anonymous; }
     public User getDonor() { return donor; }
     public Campaign getCampaign() { return campaign; }
 }

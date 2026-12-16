@@ -54,11 +54,13 @@ public class MosqueController {
         if (users.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        User representative = users.save(new User(r.representativeName(), email,
+        // Stray spaces from the form are removed here, so "Nigeria " and "Nigeria" are the same
+        User representative = users.save(new User(r.representativeName().trim(), email,
                 encoder.encode(r.password()), Role.DONOR));
-        Mosque mosque = mosques.save(new Mosque(r.mosqueName(), r.address(), r.city(), r.country(),
-                representative, r.representativeRole(), phone,
-                r.secondContactName(), secondPhone));
+        Mosque mosque = mosques.save(new Mosque(r.mosqueName().trim(), r.address().trim(),
+                r.city().trim(), r.country().trim(),
+                representative, r.representativeRole().trim(), phone,
+                r.secondContactName().trim(), secondPhone));
         return new MosqueResponse(mosque.getId(), mosque.getName(), mosque.getStatus());
     }
 }

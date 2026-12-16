@@ -14,6 +14,7 @@ import NewCampaignScreen from './NewCampaignScreen';
 import ProfileScreen from './ProfileScreen';
 import SettingsScreen from './SettingsScreen';
 import SignUpScreen from './SignUpScreen';
+import SplashScreen from './SplashScreen';
 import StartScreen from './StartScreen';
 import { applyTheme, colors } from './theme';
 import WelcomeScreen from './WelcomeScreen';
@@ -28,7 +29,7 @@ function guideKey(data) {
 }
 
 export default function App() {
-  const [page, setPage] = useState('welcome');
+  const [page, setPage] = useState('splash');
   const [session, setSession] = useState(null);
   const [mode, setMode] = useState('dark');
   const [tourSeen, setTourSeen] = useState(true);
@@ -55,7 +56,7 @@ export default function App() {
         finishTour();
         return true;
       }
-      if (page === 'welcome') return false; // let the phone leave the app
+      if (page === 'splash' || page === 'welcome') return false; // let the phone leave the app
       if (page === 'start') setPage('welcome');
       else if (page === 'settings') setPage(settingsFrom);
       else if (page === 'changePassword' || page === 'about') setPage('settings');
@@ -105,6 +106,7 @@ export default function App() {
   }
 
   function renderPage() {
+    if (page === 'splash') return <SplashScreen onFinish={() => setPage('welcome')} />;
     if (page === 'campaigns') {
       return (
         <CampaignsScreen
@@ -192,9 +194,9 @@ export default function App() {
     );
   }
 
-  // The welcome and start screens already have their own pictures
-  const hasOwnBackground = page === 'welcome' || page === 'start';
-  const showGear = page !== 'settings';
+  // The splash, welcome and start screens already have their own pictures
+  const hasOwnBackground = page === 'splash' || page === 'welcome' || page === 'start';
+  const showGear = page !== 'settings' && page !== 'splash';
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>

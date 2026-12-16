@@ -38,7 +38,10 @@ export default function DonationHistoryScreen({ token, onBack }) {
           <Text style={styles.amount}>{money(item.amount)}</Text>
           <Text style={styles.title}>{item.campaign}</Text>
           <Text style={styles.text}>{item.mosque}</Text>
-          <Text style={styles.date}>{new Date(item.date).toLocaleDateString()}</Text>
+          <Text style={styles.date}>
+            {new Date(item.date).toLocaleDateString()}
+            {item.anonymous ? '  ·  Given anonymously' : ''}
+          </Text>
         </View>
       ))}
 
