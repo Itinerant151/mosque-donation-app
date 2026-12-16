@@ -2,18 +2,19 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, AppState, FlatList, Modal, Platform, Pressable, StyleSheet, Text,
+  TextInput, View,
 } from 'react-native';
+import { WebView } from 'react-native-webview';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
 import { colors, shared } from './theme';
 
-// Lets the payment window close itself when testing in a browser
-WebBrowser.maybeCompleteAuthSession();
-
-function CampaignCard({ item, token, onLogin, onPaid }) {
+function CampaignCard({ item, token, user, onLogin, onPaid }) {
   const [amount, setAmount] = useState('');
   const [paymentUrl, setPaymentUrl] = useState('');
+  const [webUrl, setWebUrl] = useState(''); // the payment page shown inside the app
+  const [reference, setReference] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -22,6 +23,43 @@ function CampaignCard({ item, token, onLogin, onPaid }) {
   const raised = item.raised || 0;
   const percent = Math.min(100, (raised / item.targetAmount) * 100);
   const returnUrl = Linking.createURL('donation');
+
+  // Asks our server whether the payment has gone through
+  async function checkPayment() {
+    if (!reference) return;
+    try {
+      const response = await fetch(`${API_URL}/api/donations/${reference}/status`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      const { status } = await response.json();
+      if (status === 'SUCCESS') {
+        setWaiting(false);
+        setReference('');
+        // The screen shows the thank-you, because this card may disappear if the target is reached
+        onPaid('JazakAllahu Khayran. Your donation has been received.');
+      } else if (status === 'FAILED') {
+        setWaiting(false);
+        setReference('');
+        setMessage('The payment failed. Please try again.');
+      }
+    } catch {
+      // no connection right now: try again at the next check
+    }
+  }
+
+  // While a payment is pending, check every few seconds and when the app comes back
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setInterval(checkPayment, 3000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') checkPayment();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [waiting, reference]);
 
   async function donate() {
     if (busy) return;
@@ -45,12 +83,21 @@ function CampaignCard({ item, token, onLogin, onPaid }) {
         setMessage('Please log in again.');
         return;
       }
+      if (response.status === 403) {
+        setMessage('Only donor accounts can donate.');
+        return;
+      }
+      if (response.status === 409) {
+        setMessage('This campaign has just reached its target.');
+        return;
+      }
       if (!response.ok) {
         setMessage('Could not start the donation.');
         return;
       }
       const data = await response.json();
       setPaymentUrl(data.paymentUrl);
+      setReference(data.reference);
       setMessage('');
     } catch {
       setMessage('Cannot reach the server.');
@@ -61,30 +108,43 @@ function CampaignCard({ item, token, onLogin, onPaid }) {
 
   async function openPayment() {
     setWaiting(true);
+    setMessage('');
+    const url = paymentUrl;
     setPaymentUrl('');
     setAmount('');
-    try {
-      const result = await WebBrowser.openAuthSessionAsync(paymentUrl, returnUrl);
-      if (result.type === 'success' && result.url.includes('status=success')) {
-        setMessage('JazakAllahu Khayran. Your donation has been received.');
-      } else {
-        setMessage('Payment not confirmed.');
+    if (Platform.OS === 'web') {
+      // A browser has no in-app window, so open a new tab
+      try {
+        await WebBrowser.openBrowserAsync(url);
+      } catch {
+        setWaiting(false);
+        setMessage('Could not open the payment page.');
       }
-      onPaid();
-    } catch {
-      setMessage('Could not open the payment page.');
-    } finally {
-      setWaiting(false);
+      return;
     }
+    setWebUrl(url);
   }
+
+  // The donor finished or closed the payment window
+  function closePayment() {
+    setWebUrl('');
+    checkPayment();
+  }
+
+  const isCallback = (url) => url.includes('/api/donations/callback');
 
   function renderAction() {
     if (!token) return <GoldButton label="Log in to donate" onPress={onLogin} />;
+    // Mosques receive donations; they do not give them
+    if (user && user.role !== 'DONOR') {
+      return <Text style={styles.hint}>Only donor accounts can donate.</Text>;
+    }
     if (waiting) {
       return (
         <View style={styles.loading}>
           <ActivityIndicator size="large" color={colors.gold} />
           <Text style={shared.message}>Loading...</Text>
+          <Text style={styles.hint}>Waiting for your payment to be confirmed.</Text>
           <Pressable onPress={() => setWaiting(false)}>
             <Text style={styles.cancel}>Go back</Text>
           </Pressable>
@@ -117,13 +177,42 @@ function CampaignCard({ item, token, onLogin, onPaid }) {
 
       {renderAction()}
       {message ? <Text style={[shared.message, styles.status]}>{message}</Text> : null}
+
+      <Modal visible={webUrl !== ''} animationType="slide" onRequestClose={closePayment}>
+        <View style={styles.payment}>
+          <View style={styles.paymentBar}>
+            <Text style={styles.paymentTitle}>Pay with Paystack</Text>
+            <Pressable onPress={closePayment} hitSlop={12}>
+              <Text style={styles.close}>Close</Text>
+            </Pressable>
+          </View>
+          {webUrl ? (
+            <WebView
+              source={{ uri: webUrl }}
+              style={styles.webview}
+              setSupportMultipleWindows={false}
+              onShouldStartLoadWithRequest={(request) => {
+                if (isCallback(request.url)) {
+                  closePayment();
+                  return false;
+                }
+                return true;
+              }}
+              onNavigationStateChange={(state) => {
+                if (isCallback(state.url)) closePayment();
+              }}
+            />
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
 
-export default function CampaignsScreen({ token, onLogin, onBack }) {
+export default function CampaignsScreen({ token, user, onLogin, onBack }) {
   const [campaigns, setCampaigns] = useState([]);
   const [message, setMessage] = useState('Loading...');
+  const [notice, setNotice] = useState('');
   const styles = makeStyles();
 
   function load() {
@@ -134,9 +223,14 @@ export default function CampaignsScreen({ token, onLogin, onBack }) {
       })
       .then((data) => {
         setCampaigns(data);
-        setMessage(data.length ? '' : 'No campaigns yet.');
+        setMessage(data.length ? '' : 'No open campaigns right now.');
       })
       .catch(() => setMessage('Could not load campaigns.'));
+  }
+
+  function paid(text) {
+    setNotice(text);
+    load();
   }
 
   useEffect(() => {
@@ -150,13 +244,14 @@ export default function CampaignsScreen({ token, onLogin, onBack }) {
   return (
     <View style={[shared.screen, styles.top]}>
       <Text style={shared.heading}>Campaigns</Text>
+      {notice ? <Text style={[shared.message, styles.status]}>{notice}</Text> : null}
       {message ? <Text style={shared.message}>{message}</Text> : null}
       <FlatList
         data={campaigns}
         keyExtractor={(item) => String(item.id)}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
-          <CampaignCard item={item} token={token} onLogin={onLogin} onPaid={load} />
+          <CampaignCard item={item} token={token} user={user} onLogin={onLogin} onPaid={paid} />
         )}
       />
       <Pressable onPress={onBack}>
@@ -182,6 +277,16 @@ const makeStyles = () => StyleSheet.create({
   bar: { height: '100%', backgroundColor: colors.gold },
   target: { marginBottom: 12 },
   loading: { marginTop: 8, alignItems: 'center' },
+  hint: { color: colors.placeholder, textAlign: 'center', marginTop: 4 },
   cancel: { color: colors.gold, marginTop: 10, textDecorationLine: 'underline' },
   status: { color: colors.gold, fontWeight: 'bold' },
+  payment: { flex: 1, backgroundColor: colors.background },
+  paymentBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 20, paddingTop: 44, paddingBottom: 14,
+    borderBottomWidth: 1, borderBottomColor: colors.goldDark,
+  },
+  paymentTitle: { fontFamily: 'serif', fontSize: 18, color: colors.gold },
+  close: { color: colors.cream, fontSize: 16 },
+  webview: { flex: 1 },
 });

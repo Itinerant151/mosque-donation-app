@@ -7,6 +7,7 @@ import java.time.Instant;
 @Table(name = "users")
 public class User {
 
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -46,6 +47,7 @@ public class User {
     public String getName() { return name; }
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
+    public void setName(String name) { this.name = name; }
     public Role getRole() { return role; }
     public Instant getTokenExpiry() { return tokenExpiry; }
 }

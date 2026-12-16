@@ -36,6 +36,8 @@ public class SecurityConfig {
                                 "/api/mosques/register", "/admin.html", "/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("GENERAL_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/campaigns").hasRole("MOSQUE_ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/campaigns/mine").hasRole("MOSQUE_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/campaigns/*/close").hasRole("MOSQUE_ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(new TokenFilter(users), UsernamePasswordAuthenticationFilter.class)
                 .build();

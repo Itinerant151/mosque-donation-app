@@ -29,6 +29,8 @@ public class Campaign {
         this.mosque = mosque;
     }
 
+    public void setOpen(boolean open) { this.open = open; }
+
     public Long getId() { return id; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }
