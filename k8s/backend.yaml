@@ -1,8 +1,9 @@
+# The Spring Boot backend: one pod with health checks, and a Service in front of it.
+# Build the image first:  docker build -t sadaqahhub-backend:latest backend
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: backend
-  namespace: default
 spec:
   replicas: 1
   selector:
@@ -16,13 +17,13 @@ spec:
       containers:
         - name: backend
           image: sadaqahhub-backend:latest
+          # The image is built on this laptop, so Kubernetes must not try to download it
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8081
           env:
             - name: SPRING_DATASOURCE_URL
               value: jdbc:postgresql://postgres:5432/mosque_donation
-            # The password and the Paystack key live in the cluster secret, never in this file
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -33,41 +34,38 @@ spec:
                 secretKeyRef:
                   name: sadaqahhub-secrets
                   key: PAYSTACK_SECRET_KEY
-            # "simulate" records withdrawals without sending money, because a starter Paystack
-            # business cannot send payouts. Change it to "live" once payouts are enabled.
+            # "simulate" records withdrawals without sending money; use "live" for real transfers
             - name: PAYOUT_MODE
               value: simulate
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
               value: "true"
-          # Gives the backend up to 150 seconds to start before the other probes begin
+          # Gives the app up to 150 seconds to start before the other checks begin
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
               port: 8081
             periodSeconds: 5
             failureThreshold: 30
-          # Traffic only reaches the backend while this passes
-          readinessProbe:
-            httpGet:
-              path: /actuator/health/readiness
-              port: 8081
-            periodSeconds: 10
-            failureThreshold: 3
-          # The backend is restarted if this keeps failing
+          # Restarts the pod if the app stops responding
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
               port: 8081
             periodSeconds: 20
             failureThreshold: 3
+          # Sends traffic only to a pod that is ready to answer
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+            periodSeconds: 10
+            failureThreshold: 3
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: backend
-  namespace: default
 spec:
-  type: ClusterIP
   selector:
     app: backend
   ports:

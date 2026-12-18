@@ -11,9 +11,6 @@ const ROLE_NAMES = {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// "+234 801 111 1111" and "+2348011111111" count as the same number
-const digitsOf = (phone) => (phone || '').replace(/[^0-9]/g, '');
-
 function Row({ label, value, styles }) {
   return (
     <View style={styles.row}>
@@ -39,18 +36,10 @@ export default function ProfileScreen({ token, onProfileChanged }) {
   const [message, setMessage] = useState('Loading...');
   const [editingName, setEditingName] = useState(false);
   const [editingEmail, setEditingEmail] = useState(false);
-  const [editingMosque, setEditingMosque] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [address, setAddress] = useState('');
-  const [city, setCity] = useState('');
-  const [country, setCountry] = useState('');
-  const [contactName, setContactName] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
   const [status, setStatus] = useState('');
-  // Which card the status message appears in, so it shows next to the form being used
-  const [statusOnMosque, setStatusOnMosque] = useState(false);
   const [busy, setBusy] = useState(false);
   const styles = makeStyles();
 
@@ -69,8 +58,6 @@ export default function ProfileScreen({ token, onProfileChanged }) {
 
   function startEditingName() {
     setEditingEmail(false);
-    setEditingMosque(false);
-    setStatusOnMosque(false);
     setName(profile.name);
     setStatus('');
     setEditingName(true);
@@ -78,25 +65,10 @@ export default function ProfileScreen({ token, onProfileChanged }) {
 
   function startEditingEmail() {
     setEditingName(false);
-    setEditingMosque(false);
-    setStatusOnMosque(false);
     setEmail('');
     setPassword('');
     setStatus('');
     setEditingEmail(true);
-  }
-
-  function startEditingMosque() {
-    setEditingName(false);
-    setEditingEmail(false);
-    setStatusOnMosque(true);
-    setAddress(profile.mosque.address || '');
-    setCity(profile.mosque.city || '');
-    setCountry(profile.mosque.country || '');
-    setContactName(profile.mosque.secondContactName || '');
-    setContactPhone(profile.mosque.secondContactPhone || '');
-    setStatus('');
-    setEditingMosque(true);
   }
 
   // Sends one change to the backend and returns the updated profile, or null after
@@ -179,39 +151,6 @@ export default function ProfileScreen({ token, onProfileChanged }) {
     setStatus('Email updated. Use it the next time you log in.');
   }
 
-  async function saveMosque() {
-    if (busy) return;
-    const values = {
-      address: address.trim(),
-      city: city.trim(),
-      country: country.trim(),
-      secondContactName: contactName.trim(),
-      secondContactPhone: contactPhone.trim(),
-    };
-    if (Object.values(values).some((v) => !v)) {
-      setStatus('Fill in every field.');
-      return;
-    }
-    if (digitsOf(values.secondContactPhone) === digitsOf(profile.mosque.phone)) {
-      setStatus('The second contact needs a different phone number from the mosque phone.');
-      return;
-    }
-    // The main phone is sent unchanged; the server ignores it and keeps the stored one
-    const data = await send('mosque', { ...values, phone: profile.mosque.phone }, {
-      400: 'Check the details: fill in every field, and use a different second contact number.',
-      403: 'Only the mosque representative can change these details.',
-      404: 'No approved mosque was found for your account.',
-    });
-    if (!data) return;
-    setProfile(data);
-    setEditingMosque(false);
-    setStatus('Mosque details updated.');
-  }
-
-  const statusText = status ? (
-    <Text style={[shared.message, styles.status]}>{status}</Text>
-  ) : null;
-
   return (
     <View style={[shared.screen, styles.top]}>
       <Text style={shared.heading}>My profile</Text>
@@ -259,7 +198,7 @@ export default function ProfileScreen({ token, onProfileChanged }) {
               </>
             )}
 
-            {!statusOnMosque ? statusText : null}
+            {status ? <Text style={[shared.message, styles.status]}>{status}</Text> : null}
             <Row styles={styles} label="Account type"
               value={ROLE_NAMES[profile.role] || profile.role} />
           </View>
@@ -277,49 +216,20 @@ export default function ProfileScreen({ token, onProfileChanged }) {
             <View style={styles.card}>
               <Text style={styles.section}>Your mosque</Text>
               <Row styles={styles} label="Name" value={profile.mosque.name} />
+              <Row styles={styles} label="Address" value={profile.mosque.address} />
+              <Row styles={styles} label="City" value={profile.mosque.city} />
+              <Row styles={styles} label="Country" value={profile.mosque.country} />
               <Row styles={styles} label="Contact phone" value={profile.mosque.phone} />
+              <Row styles={styles} label="Second contact"
+                value={profile.mosque.secondContactName} />
+              <Row styles={styles} label="Second contact phone"
+                value={profile.mosque.secondContactPhone} />
               <Row styles={styles} label="Status"
                 value={profile.mosque.status === 'APPROVED' ? 'Approved' : profile.mosque.status} />
-
-              {editingMosque ? (
-                <>
-                  <Field styles={styles} label="Address" value={address}
-                    onChangeText={setAddress} placeholder="Street address" maxLength={200} />
-                  <Field styles={styles} label="City" value={city} onChangeText={setCity}
-                    placeholder="City" maxLength={100} />
-                  <Field styles={styles} label="Country" value={country}
-                    onChangeText={setCountry} placeholder="Country" maxLength={100} />
-                  <Field styles={styles} label="Second contact" value={contactName}
-                    onChangeText={setContactName} placeholder="Second contact name"
-                    maxLength={100} />
-                  <Field styles={styles} label="Second contact phone" value={contactPhone}
-                    onChangeText={setContactPhone} placeholder="Second contact phone"
-                    keyboardType="phone-pad" maxLength={20} />
-                  {statusText}
-                  <GoldButton label="Save mosque details" onPress={saveMosque} />
-                  <Pressable onPress={() => { setEditingMosque(false); setStatus(''); }}>
-                    <Text style={styles.link}>Cancel</Text>
-                  </Pressable>
-                </>
-              ) : (
-                <>
-                  <Row styles={styles} label="Address" value={profile.mosque.address} />
-                  <Row styles={styles} label="City" value={profile.mosque.city} />
-                  <Row styles={styles} label="Country" value={profile.mosque.country} />
-                  <Row styles={styles} label="Second contact"
-                    value={profile.mosque.secondContactName} />
-                  <Row styles={styles} label="Second contact phone"
-                    value={profile.mosque.secondContactPhone} />
-                  <Pressable onPress={startEditingMosque}>
-                    <Text style={styles.link}>Edit mosque details</Text>
-                  </Pressable>
-                  {statusOnMosque ? statusText : null}
-                  <Text style={styles.note}>
-                    The mosque name and main phone were checked when your mosque was approved,
-                    so they cannot be changed here. To correct them, contact SadaqahHub support.
-                  </Text>
-                </>
-              )}
+              <Text style={styles.note}>
+                These details were checked when your mosque was approved, so they cannot be
+                changed here. To correct something, contact SadaqahHub support.
+              </Text>
             </View>
           ) : null}
         </ScrollView>

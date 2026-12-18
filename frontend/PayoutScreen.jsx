@@ -132,6 +132,14 @@ export default function PayoutScreen({ token, onBack }) {
         setAccountMessage('Wrong password.');
         return;
       }
+      if (response.status === 423) {
+        // The account was confirmed in the meantime, so it is locked
+        setEditing(false);
+        setAccountPassword('');
+        setAccountMessage('');
+        loadSummary();
+        return;
+      }
       if (!response.ok) {
         setAccountMessage('Could not save the account.');
         return;
@@ -168,6 +176,11 @@ export default function PayoutScreen({ token, onBack }) {
       });
       if (response.status === 403) {
         setWithdrawMessage('Wrong password.');
+        return;
+      }
+      if (response.status === 423) {
+        setWithdrawMessage('Your bank account has not been confirmed by SadaqahHub yet.');
+        loadSummary();
         return;
       }
       if (response.status === 409) {
@@ -224,14 +237,34 @@ export default function PayoutScreen({ token, onBack }) {
                 <Text style={styles.text}>
                   {summary.account.bankName} · {summary.account.accountNumber}
                 </Text>
-                <Pressable onPress={startEditing}>
-                  <Text style={styles.link}>Change account</Text>
-                </Pressable>
+                {summary.account.verified ? (
+                  <>
+                    <Text style={[styles.strong, styles.status]}>Confirmed by SadaqahHub</Text>
+                    <Text style={styles.small}>
+                      This account is locked so that donations can only go where they should.
+                      To change it, contact SadaqahHub support.
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Text style={[styles.strong, styles.status]}>
+                      Waiting for SadaqahHub to confirm this account
+                    </Text>
+                    <Text style={styles.small}>
+                      You can withdraw as soon as it is confirmed. Until then you can still
+                      correct the details.
+                    </Text>
+                    <Pressable onPress={startEditing}>
+                      <Text style={styles.link}>Change account</Text>
+                    </Pressable>
+                  </>
+                )}
               </>
             ) : (
               <>
                 <Text style={styles.text}>
-                  Withdrawals are sent to this account. Test mode: account 1000000001, Zenith Bank.
+                  Withdrawals are sent to this account. SadaqahHub checks it before you can
+                  withdraw. Test mode: account 1000000001, Zenith Bank.
                 </Text>
                 {bank ? (
                   <View style={styles.chosen}>
@@ -274,7 +307,7 @@ export default function PayoutScreen({ token, onBack }) {
             )}
           </View>
 
-          {summary.account && !editing ? (
+          {summary.account && summary.account.verified && !editing ? (
             <>
               <Text style={styles.section}>WITHDRAW</Text>
               <View style={styles.card}>
@@ -329,6 +362,7 @@ const makeStyles = () => StyleSheet.create({
   text: { color: colors.cream, lineHeight: 22 },
   small: { color: colors.placeholder, fontSize: 13, marginTop: 4 },
   strong: { color: colors.gold, fontWeight: 'bold' },
+  status: { marginTop: 10 },
   link: { color: colors.gold, textDecorationLine: 'underline', marginTop: 8 },
   chosen: { marginVertical: 8 },
   option: {

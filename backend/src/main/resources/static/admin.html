@@ -50,6 +50,11 @@
         .actions button { margin: 0; }
         .reject { background: none; color: var(--danger); border: 1px solid var(--danger); }
 
+        .section { color: var(--gold); font-family: serif; font-size: 20px; margin: 36px 0 14px; padding-top: 20px; border-top: 1px solid var(--gold-dark); }
+        .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+        #bankMessage { color: var(--gold); font-weight: bold; }
+        #bankMessage:empty { display: none; }
+
         details.panel { margin-top: 32px; }
         summary { cursor: pointer; color: var(--gold); font-weight: bold; }
         details[open] summary { margin-bottom: 14px; }
@@ -76,6 +81,7 @@
 </div>
 <p id="message"></p>
 <div id="list"></div>
+<div id="banks"></div>
 
 <details id="account" class="panel" hidden>
     <summary>Change password</summary>
@@ -151,6 +157,7 @@
     };
 
     async function load() {
+      loadBanks();
       const response = await fetch('/api/admin/mosques', { headers: auth() });
       const mosques = await response.json();
       $('list').textContent = '';
@@ -195,6 +202,66 @@
       });
     }
 
+    // Bank accounts: the admin checks the account name against the mosque before it can be used
+    async function loadBanks() {
+      const response = await fetch('/api/admin/bank-accounts', { headers: auth() });
+      $('banks').textContent = '';
+      if (!response.ok) return;
+      const accounts = await response.json();
+      const waiting = accounts.filter((a) => !a.verified).length;
+
+      const heading = document.createElement('h2');
+      heading.className = 'section';
+      heading.textContent = accounts.length
+        ? `Bank accounts (${waiting} waiting to be checked)`
+        : 'Bank accounts';
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = accounts.length
+        ? 'Check that the account name belongs to the mosque or its committee before confirming. A confirmed account is locked; Unlock lets the mosque enter it again.'
+        : 'No mosque has saved a bank account yet.';
+      const note = document.createElement('p');
+      note.id = 'bankMessage';
+      $('banks').append(heading, hint, note);
+
+      accounts.forEach((a) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const top = document.createElement('div');
+        top.className = 'card-top';
+        const title = document.createElement('h2');
+        title.textContent = a.mosque;
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = a.verified ? 'Confirmed' : 'Waiting';
+        top.append(title, badge);
+
+        const place = document.createElement('p');
+        place.className = 'place';
+        place.textContent = `${a.city}, ${a.country}`;
+
+        const grid = document.createElement('dl');
+        grid.className = 'grid';
+        grid.append(
+          field('Account name', a.accountName),
+          field('Bank', a.bankName),
+          field('Account number', a.accountNumber),
+          field('Representative', a.representative),
+          field('Email', a.email)
+        );
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        actions.append(a.verified
+          ? bankButton('Unlock', a, 'unlock')
+          : bankButton('Confirm', a, 'verify'));
+
+        card.append(top, place, grid, actions);
+        $('banks').append(card);
+      });
+    }
+
     function field(label, value) {
       const item = document.createElement('div');
       const term = document.createElement('dt');
@@ -213,6 +280,26 @@
         if (!confirm(`${label} ${mosque.name}?`)) return;
         await fetch(`/api/admin/mosques/${mosque.id}/${action}`, { method: 'POST', headers: auth() });
         load();
+      };
+      return b;
+    }
+
+    function bankButton(label, account, action) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.className = action === 'unlock' ? 'reject' : '';
+      b.onclick = async () => {
+        if (!confirm(`${label} the bank account of ${account.mosque}?`)) return;
+        const response = await fetch(`/api/admin/bank-accounts/${account.id}/${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...auth() },
+          // The reference makes sure the account has not changed since this page loaded
+          body: JSON.stringify({ reference: account.reference })
+        });
+        await loadBanks();
+        if (response.status === 409) {
+          $('bankMessage').textContent = 'That account was changed just now. Check the new details and try again.';
+        }
       };
       return b;
     }
