@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,19 +37,31 @@ public class PayoutController {
     private final WithdrawalService service;
     private final PasswordEncoder encoder;
 
+    // "live" sends the money through Paystack. "simulate" skips the Paystack transfer and records
+    // the withdrawal as successful, because a starter Paystack business cannot send payouts.
+    // It is set with the PAYOUT_MODE environment variable and is "live" when nothing is set.
+    private final String payoutMode;
+
     // The bank list rarely changes, so it is kept for a few hours instead of asked for every time
     private volatile List<BankItem> bankCache = List.of();
     private volatile Instant bankCacheTime = Instant.EPOCH;
 
     public PayoutController(PaystackClient paystack, MosqueRepository mosques,
                             BankAccountRepository accounts, WithdrawalRepository withdrawals,
-                            WithdrawalService service, PasswordEncoder encoder) {
+                            WithdrawalService service, PasswordEncoder encoder,
+                            @Value("${PAYOUT_MODE:live}") String payoutMode) {
         this.paystack = paystack;
         this.mosques = mosques;
         this.accounts = accounts;
         this.withdrawals = withdrawals;
         this.service = service;
         this.encoder = encoder;
+        this.payoutMode = payoutMode == null ? "live" : payoutMode.trim().toLowerCase();
+        log.info("Payout mode: {}", this.payoutMode);
+    }
+
+    private boolean simulated() {
+        return "simulate".equals(payoutMode);
     }
 
     record BankItem(String name, String code) {
@@ -75,7 +88,8 @@ public class PayoutController {
     }
 
     record Summary(BigDecimal earned, BigDecimal withdrawn, BigDecimal pending,
-                   BigDecimal available, AccountInfo account, List<WithdrawalItem> withdrawals) {
+                   BigDecimal available, AccountInfo account, boolean simulated,
+                   List<WithdrawalItem> withdrawals) {
     }
 
     @GetMapping("/banks")
@@ -134,7 +148,7 @@ public class PayoutController {
         BigDecimal pending = sum(list, Withdrawal.Status.PENDING);
         AccountInfo account = accounts.findByMosque(mosque).map(PayoutController::toInfo).orElse(null);
         return new Summary(service.earned(mosque), withdrawn, pending, service.available(mosque),
-                account, list.stream().map(PayoutController::toItem).toList());
+                account, simulated(), list.stream().map(PayoutController::toItem).toList());
     }
 
     @PostMapping("/withdraw")
@@ -152,6 +166,15 @@ public class PayoutController {
 
         // Step 1: set the money aside (fails with 409 if the balance is too small)
         Withdrawal withdrawal = service.reserve(mosque, account, amount);
+
+        // Simulated mode: no money is sent, the withdrawal is simply recorded as done
+        if (simulated()) {
+            log.info("Simulated payout {} of {} recorded (no Paystack transfer)",
+                    withdrawal.getReference(), amount);
+            withdrawal.markSuccess();
+            withdrawals.save(withdrawal);
+            return toItem(withdrawal);
+        }
 
         // Step 2: ask Paystack to send it
         try {

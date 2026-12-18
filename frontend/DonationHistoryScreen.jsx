@@ -5,7 +5,7 @@ import { colors, shared } from './theme';
 
 const money = (n) => `₦${Number(n).toLocaleString()}`;
 
-export default function DonationHistoryScreen({ token, onBack }) {
+export default function DonationHistoryScreen({ token, onOpenReceipt }) {
   const [items, setItems] = useState([]);
   const [message, setMessage] = useState('Loading...');
   const styles = makeStyles();
@@ -42,12 +42,11 @@ export default function DonationHistoryScreen({ token, onBack }) {
             {new Date(item.date).toLocaleDateString()}
             {item.anonymous ? '  ·  Given anonymously' : ''}
           </Text>
+          <Pressable onPress={() => onOpenReceipt(item.id)}>
+            <Text style={styles.link}>View receipt</Text>
+          </Pressable>
         </View>
       ))}
-
-      <Pressable onPress={onBack}>
-        <Text style={shared.message}>Back</Text>
-      </Pressable>
     </ScrollView>
   );
 }
@@ -63,4 +62,5 @@ const makeStyles = () => StyleSheet.create({
   title: { color: colors.cream, fontSize: 16, fontWeight: 'bold' },
   text: { color: colors.cream },
   date: { color: colors.placeholder, marginTop: 4 },
+  link: { color: colors.gold, textDecorationLine: 'underline', marginTop: 10 },
 });
