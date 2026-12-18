@@ -10,7 +10,7 @@ import { API_URL } from './config';
 import GoldButton from './GoldButton';
 import { colors, shared } from './theme';
 
-function CampaignCard({ item, token, user, onLogin, onPaid }) {
+function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat }) {
   const [amount, setAmount] = useState('');
   const [anonymous, setAnonymous] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState('');
@@ -132,6 +132,38 @@ function CampaignCard({ item, token, user, onLogin, onPaid }) {
     checkPayment();
   }
 
+  // Opens (or starts) the donor's conversation with this campaign's mosque
+  async function messageMosque() {
+    if (busy) return;
+    setBusy(true);
+    setMessage('Please wait...');
+    try {
+      const response = await fetch(`${API_URL}/api/messages/conversations`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ campaignId: item.id }),
+      });
+      if (response.status === 401) {
+        setMessage('Please log in again.');
+        return;
+      }
+      if (!response.ok) {
+        setMessage('Could not open the conversation.');
+        return;
+      }
+      const data = await response.json();
+      setMessage('');
+      onOpenChat(data.id, item.mosqueName);
+    } catch {
+      setMessage('Cannot reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const isCallback = (url) => url.includes('/api/donations/callback');
 
   function renderAction() {
@@ -191,6 +223,11 @@ function CampaignCard({ item, token, user, onLogin, onPaid }) {
       ) : null}
 
       {renderAction()}
+      {token && user?.role === 'DONOR' ? (
+        <Pressable onPress={messageMosque}>
+          <Text style={styles.link}>Message this mosque</Text>
+        </Pressable>
+      ) : null}
       {message ? <Text style={[shared.message, styles.status]}>{message}</Text> : null}
 
       <Modal visible={webUrl !== ''} animationType="slide" onRequestClose={closePayment}>
@@ -224,7 +261,7 @@ function CampaignCard({ item, token, user, onLogin, onPaid }) {
   );
 }
 
-export default function CampaignsScreen({ token, user, onLogin, onBack }) {
+export default function CampaignsScreen({ token, user, onLogin, onOpenChat }) {
   const [campaigns, setCampaigns] = useState([]);
   const [message, setMessage] = useState('Loading...');
   const [notice, setNotice] = useState('');
@@ -304,12 +341,10 @@ export default function CampaignsScreen({ token, user, onLogin, onBack }) {
         keyExtractor={(item) => String(item.id)}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
-          <CampaignCard item={item} token={token} user={user} onLogin={onLogin} onPaid={paid} />
+          <CampaignCard item={item} token={token} user={user} onLogin={onLogin} onPaid={paid}
+            onOpenChat={onOpenChat} />
         )}
       />
-      <Pressable onPress={onBack}>
-        <Text style={shared.message}>Back</Text>
-      </Pressable>
     </View>
   );
 }
@@ -337,6 +372,7 @@ const makeStyles = () => StyleSheet.create({
   loading: { marginTop: 8, alignItems: 'center' },
   hint: { color: colors.placeholder, textAlign: 'center', marginTop: 4, marginBottom: 6 },
   cancel: { color: colors.gold, marginTop: 10, textDecorationLine: 'underline' },
+  link: { color: colors.gold, textDecorationLine: 'underline', textAlign: 'center', marginTop: 12 },
   status: { color: colors.gold, fontWeight: 'bold' },
   chips: { flexGrow: 0, marginBottom: 12 },
   chip: {

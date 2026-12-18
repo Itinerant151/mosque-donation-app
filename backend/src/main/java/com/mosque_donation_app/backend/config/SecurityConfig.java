@@ -34,6 +34,7 @@ public class SecurityConfig {
                                 "/api/donations/callback").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login",
                                 "/api/mosques/register", "/admin.html", "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("GENERAL_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/campaigns").hasRole("MOSQUE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/campaigns/mine").hasRole("MOSQUE_ADMIN")

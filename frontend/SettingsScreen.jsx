@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, shared } from './theme';
 
 export default function SettingsScreen({
-  user, mode, onToggleMode, onChangePassword, onGuide, onAbout, onBack,
+  user, mode, onToggleMode, onChangePassword, onGuide, onAbout,
 }) {
   const styles = makeStyles();
   const dark = mode === 'dark';
@@ -29,9 +29,6 @@ export default function SettingsScreen({
           <MaterialCommunityIcons name="chevron-right" size={24} color={colors.placeholder} />
         </Pressable>
       ))}
-      <Pressable onPress={onBack}>
-        <Text style={shared.message}>Back</Text>
-      </Pressable>
     </View>
   );
 }

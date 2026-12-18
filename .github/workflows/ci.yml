@@ -57,3 +57,10 @@ jobs:
       - run: npm ci
       - name: Check the app bundles
         run: npx expo export --platform android
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the backend image builds
+        run: docker build -t sadaqahhub-backend backend

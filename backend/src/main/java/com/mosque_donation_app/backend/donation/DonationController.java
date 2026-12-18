@@ -57,6 +57,12 @@ public class DonationController {
                        boolean anonymous) {
     }
 
+    // A donor's own proof of a gift. It shows the donor's real name even when the gift was
+    // anonymous, because only that donor can ask for it; the mosque still sees "Anonymous".
+    record Receipt(String reference, String donorName, String donorEmail, BigDecimal amount,
+                   Instant date, String campaign, String mosque, boolean anonymous) {
+    }
+
     // What a mosque sees about a gift: never the donor's email
     record ReceivedItem(Long id, String campaign, String donor, BigDecimal amount, Instant date,
                         boolean offline, boolean voided, String note, String voidReason) {
@@ -162,6 +168,20 @@ public class DonationController {
                                 ? d.getCampaign().getMosque().getName() : "",
                         d.getAmount(), d.getCreatedAt(), d.isAnonymous()))
                 .toList();
+    }
+
+    // The receipt of one of the donor's own successful donations; anyone else gets 404
+    @GetMapping("/{id}/receipt")
+    public Receipt receipt(@PathVariable Long id, @AuthenticationPrincipal User user) {
+        Donation donation = donations.findById(id)
+                .filter(d -> d.getStatus() == Donation.Status.SUCCESS
+                        && d.getDonor() != null && d.getDonor().getId().equals(user.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        Campaign campaign = donation.getCampaign();
+        return new Receipt(donation.getReference(), user.getName(), user.getEmail(),
+                donation.getAmount(), donation.getCreatedAt(), campaign.getTitle(),
+                campaign.getMosque() != null ? campaign.getMosque().getName() : "",
+                donation.isAnonymous());
     }
 
     // Gifts to the logged-in mosque's own campaigns, including its offline entries and voided ones

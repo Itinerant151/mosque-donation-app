@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: backend
+  namespace: default
 spec:
   replicas: 1
   selector:
@@ -21,6 +22,7 @@ spec:
           env:
             - name: SPRING_DATASOURCE_URL
               value: jdbc:postgresql://postgres:5432/mosque_donation
+            # The password and the Paystack key live in the cluster secret, never in this file
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -31,19 +33,41 @@ spec:
                 secretKeyRef:
                   name: sadaqahhub-secrets
                   key: PAYSTACK_SECRET_KEY
+            # "simulate" records withdrawals without sending money, because a starter Paystack
+            # business cannot send payouts. Change it to "live" once payouts are enabled.
+            - name: PAYOUT_MODE
+              value: simulate
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+          # Gives the backend up to 150 seconds to start before the other probes begin
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            periodSeconds: 5
+            failureThreshold: 30
+          # Traffic only reaches the backend while this passes
           readinessProbe:
             httpGet:
-              path: /api/campaigns
+              path: /actuator/health/readiness
               port: 8081
-            initialDelaySeconds: 40
             periodSeconds: 10
+            failureThreshold: 3
+          # The backend is restarted if this keeps failing
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            periodSeconds: 20
+            failureThreshold: 3
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: backend
+  namespace: default
 spec:
-  type: LoadBalancer
+  type: ClusterIP
   selector:
     app: backend
   ports:
