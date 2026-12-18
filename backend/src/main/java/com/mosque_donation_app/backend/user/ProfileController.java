@@ -37,12 +37,6 @@ public class ProfileController {
     record EmailRequest(String email, String password) {
     }
 
-    // The mosque's name and main phone cannot be changed here; phone is accepted
-    // only so the app can send the whole form, and is ignored
-    record MosqueRequest(String address, String city, String country, String phone,
-                         String secondContactName, String secondContactPhone) {
-    }
-
     record MosqueInfo(String name, String address, String city, String country,
                       String phone, String secondContactName, String secondContactPhone,
                       String status) {
@@ -102,49 +96,6 @@ public class ProfileController {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
         return build(user);
-    }
-
-    // Lets a mosque representative update the details of their approved mosque.
-    // The name and main phone stay as they are.
-    @PostMapping("/mosque")
-    public ProfileResponse changeMosque(@RequestBody MosqueRequest request,
-                                        @AuthenticationPrincipal User user) {
-        if (user.getRole() != Role.MOSQUE_ADMIN) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        Mosque mosque = mosques.findFirstByRepresentativeAndStatus(user, MosqueStatus.APPROVED)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-
-        String address = clean(request.address());
-        String city = clean(request.city());
-        String country = clean(request.country());
-        String contactName = clean(request.secondContactName());
-        String contactPhone = clean(request.secondContactPhone());
-        if (address.isEmpty() || city.isEmpty() || country.isEmpty()
-                || contactName.isEmpty() || contactPhone.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-        // The second contact must be a different number from the mosque's main phone
-        if (digits(contactPhone).equals(digits(mosque.getPhone()))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-
-        mosque.setAddress(address);
-        mosque.setCity(city);
-        mosque.setCountry(country);
-        mosque.setSecondContactName(contactName);
-        mosque.setSecondContactPhone(contactPhone);
-        mosques.save(mosque);
-        return build(user);
-    }
-
-    private static String clean(String value) {
-        return value == null ? "" : value.trim();
-    }
-
-    // "+234 801 111 1111" and "+2348011111111" count as the same number
-    private static String digits(String phone) {
-        return phone == null ? "" : phone.replaceAll("[^0-9]", "");
     }
 
     private ProfileResponse build(User user) {

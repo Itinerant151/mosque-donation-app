@@ -397,7 +397,7 @@ export default function App() {
         )}
         {showBack ? (
           <Pressable ref={backRef} collapsable={false} accessibilityLabel="Back"
-          pointerEvents={tour ? 'none' : 'auto'}
+            pointerEvents={tour ? 'none' : 'auto'}
             style={[styles.back, { backgroundColor: colors.card, borderColor: colors.goldDark }]}
             onPress={goBack}>
             <MaterialCommunityIcons name="arrow-left" size={22} color={colors.gold} />
@@ -412,9 +412,15 @@ export default function App() {
             const tint = on ? colors.gold : colors.placeholder;
             return (
               <Pressable key={tab.key} ref={tabRef(tab.key)} collapsable={false}
-                accessibilityLabel={tab.label} style={styles.tab}
-                onPress={() => setPage(tab.key)}>
-                <View>
+                accessibilityLabel={tab.label} accessibilityState={{ selected: on }}
+                style={styles.tab} onPress={() => setPage(tab.key)}>
+                {/* Gold bar on the top edge of the panel above the page you are on */}
+                <View style={[styles.indicator, on && { backgroundColor: colors.gold }]} />
+                <View style={styles.iconWrap}>
+                  {/* Soft gold pill behind the icon of the page you are on */}
+                  {on ? (
+                    <View style={[styles.pill, { backgroundColor: colors.gold }]} />
+                  ) : null}
                   <MaterialCommunityIcons name={tab.icon} size={24} color={tint} />
                   {tab.key === 'messages' && unread > 0 ? (
                     <View style={styles.badge}>
@@ -422,7 +428,8 @@ export default function App() {
                     </View>
                   ) : null}
                 </View>
-                <Text style={[styles.tabLabel, { color: tint }]}>{tab.label}</Text>
+                <Text style={[styles.tabLabel, { color: tint },
+                  on && styles.tabLabelOn]}>{tab.label}</Text>
               </Pressable>
             );
           })}
@@ -443,9 +450,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row', borderTopWidth: 1, paddingTop: 8, paddingBottom: 14,
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  indicator: {
+    position: 'absolute', top: -9, width: 32, height: 3, borderRadius: 2,
+    backgroundColor: 'transparent',
+  },
+  iconWrap: {
+    width: 52, height: 30, alignItems: 'center', justifyContent: 'center',
+  },
+  pill: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 15, opacity: 0.2,
+  },
   tabLabel: { fontSize: 11, marginTop: 2 },
+  tabLabelOn: { fontWeight: 'bold' },
   badge: {
-    position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8,
+    position: 'absolute', top: -2, right: 2, minWidth: 16, height: 16, borderRadius: 8,
     paddingHorizontal: 3, backgroundColor: '#C0392B', alignItems: 'center',
     justifyContent: 'center',
   },

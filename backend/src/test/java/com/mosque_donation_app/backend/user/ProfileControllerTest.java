@@ -9,10 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mosque_donation_app.backend.donation.DonationRepository;
-import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueRepository;
-import com.mosque_donation_app.backend.mosque.MosqueStatus;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -95,52 +92,5 @@ class ProfileControllerTest {
         assertEquals("Ali Bello", response.name());
         assertEquals(400, statusOf(() ->
                 controller.changeName(new ProfileController.NameRequest("   "), user)));
-    }
-
-    private Mosque approvedMosque(User representative) {
-        Mosque mosque = new Mosque("Central Mosque", "1 Road", "Lagos", "Nigeria",
-                representative, "Imam", "+2348011111111", "Musa", "+2348022222222");
-        mosque.setStatus(MosqueStatus.APPROVED);
-        when(mosques.findFirstByRepresentativeAndStatus(representative, MosqueStatus.APPROVED))
-                .thenReturn(Optional.of(mosque));
-        return mosque;
-    }
-
-    @Test
-    void mosqueRepresentativeUpdatesTheMosqueDetails() {
-        User rep = account(Role.MOSQUE_ADMIN);
-        Mosque mosque = approvedMosque(rep);
-
-        ProfileController.ProfileResponse response = controller.changeMosque(
-                new ProfileController.MosqueRequest("5 Street", "Abuja", "Nigeria",
-                        "+234 801 111 1111", "Musa", "+2348033333333"), rep);
-
-        assertEquals("Abuja", mosque.getCity());
-        assertEquals("+2348011111111", mosque.getPhone());
-        assertEquals("Central Mosque", mosque.getName());
-        assertEquals("Abuja", response.mosque().city());
-        verify(mosques).save(mosque);
-    }
-
-    @Test
-    void refusesTheSamePhoneTwiceAndMissingFields() {
-        User rep = account(Role.MOSQUE_ADMIN);
-        approvedMosque(rep);
-
-        assertEquals(400, statusOf(() -> controller.changeMosque(
-                new ProfileController.MosqueRequest("5 Street", "Abuja", "Nigeria",
-                        "+2348011111111", "Musa", "+234 801 111 1111"), rep)));
-        assertEquals(400, statusOf(() -> controller.changeMosque(
-                new ProfileController.MosqueRequest(" ", "Abuja", "Nigeria",
-                        "+2348011111111", "Musa", "+2348033333333"), rep)));
-    }
-
-    @Test
-    void donorsCannotEditAMosque() {
-        User donor = account(Role.DONOR);
-
-        assertEquals(403, statusOf(() -> controller.changeMosque(
-                new ProfileController.MosqueRequest("5 Street", "Abuja", "Nigeria",
-                        "+2348011111111", "Musa", "+2348033333333"), donor)));
     }
 }

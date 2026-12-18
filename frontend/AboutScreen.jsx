@@ -16,6 +16,10 @@ const SECTIONS = [
     text: 'Donations are paid through Paystack. You choose the amount, pay on Paystack\'s page and return to the app.',
   },
   {
+    title: 'Messages',
+    text: 'Donors can message a mosque directly with a question about a campaign. Each of your messages shows whether it was sent, delivered or read, and the mosque replies from the Messages tab.',
+  },
+  {
     title: 'Zakat calculator',
     text: 'The calculator is a guide based on the nisab and a rate of 2.5%. Please ask a knowledgeable scholar about your own situation.',
   },

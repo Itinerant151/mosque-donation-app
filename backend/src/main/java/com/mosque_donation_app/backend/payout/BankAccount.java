@@ -24,6 +24,11 @@ public class BankAccount {
     // Paystack's code for this account, used when sending money to it
     private String recipientCode;
 
+    // Set by the general admin after checking the account. Withdrawals need it, and a
+    // confirmed account is locked. A wrapper type, so rows saved before this column
+    // existed (null) count as not confirmed.
+    private Boolean verified = false;
+
     protected BankAccount() {
     }
 
@@ -31,6 +36,7 @@ public class BankAccount {
         this.mosque = mosque;
     }
 
+    // New details always have to be confirmed again
     public void set(String bankName, String bankCode, String accountNumber, String accountName,
                     String recipientCode) {
         this.bankName = bankName;
@@ -38,7 +44,15 @@ public class BankAccount {
         this.accountNumber = accountNumber;
         this.accountName = accountName;
         this.recipientCode = recipientCode;
+        this.verified = false;
     }
+
+    public void verify() { this.verified = true; }
+
+    // Lets the mosque change the account again; it must then be confirmed again
+    public void unlock() { this.verified = false; }
+
+    public boolean isVerified() { return Boolean.TRUE.equals(verified); }
 
     // Only the last four digits are ever sent to the app
     public String maskedNumber() {

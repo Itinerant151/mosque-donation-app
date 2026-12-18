@@ -1,12 +1,12 @@
+# The database: a volume that keeps the data, one Postgres pod, and a Service so the
+# backend can reach it at the name "postgres".
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: postgres-data
-  namespace: default
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: hostpath
   resources:
     requests:
       storage: 1Gi
@@ -15,11 +15,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: postgres
-  namespace: default
 spec:
   replicas: 1
-  # Two Postgres pods must never share one data folder, so the old pod stops before the
-  # new one starts
+  # One pod at a time, because two Postgres pods must never share one data folder
   strategy:
     type: Recreate
   selector:
@@ -43,21 +41,21 @@ spec:
                 secretKeyRef:
                   name: sadaqahhub-secrets
                   key: DB_PASSWORD
-          volumeMounts:
-            - name: data
-              mountPath: /var/lib/postgresql/data
-              subPath: pgdata
-          readinessProbe:
-            exec:
-              command: ["pg_isready", "-U", "postgres", "-d", "mosque_donation"]
-            periodSeconds: 10
-            failureThreshold: 3
           livenessProbe:
             exec:
               command: ["pg_isready", "-U", "postgres", "-d", "mosque_donation"]
             initialDelaySeconds: 30
             periodSeconds: 20
             failureThreshold: 6
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "mosque_donation"]
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+              subPath: pgdata
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -67,9 +65,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: postgres
-  namespace: default
 spec:
-  type: ClusterIP
   selector:
     app: postgres
   ports:

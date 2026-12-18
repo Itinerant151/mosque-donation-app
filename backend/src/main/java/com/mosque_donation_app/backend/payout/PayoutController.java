@@ -76,8 +76,10 @@ public class PayoutController {
     record NewAccount(String accountNumber, String bankCode, String password) {
     }
 
-    // The account number is always masked
-    record AccountInfo(String bankName, String accountName, String accountNumber) {
+    // The account number is always masked. verified is true once the general admin has
+    // confirmed the account; only then can the mosque withdraw, and the account is locked.
+    record AccountInfo(String bankName, String accountName, String accountNumber,
+                       boolean verified) {
     }
 
     record WithdrawRequest(BigDecimal amount, String password) {
@@ -111,6 +113,10 @@ public class PayoutController {
     public AccountInfo saveAccount(@RequestBody NewAccount request,
                                    @AuthenticationPrincipal User user) {
         Mosque mosque = approvedMosque(user);
+        // A confirmed account is locked: only the general admin can unlock it (423)
+        if (accounts.findByMosque(mosque).filter(BankAccount::isVerified).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.LOCKED);
+        }
         validateAccount(request.accountNumber(), request.bankCode());
         checkPassword(user, request.password());
 
@@ -128,6 +134,7 @@ public class PayoutController {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         }
         BankAccount account = accounts.findByMosque(mosque).orElseGet(() -> new BankAccount(mosque));
+        // set() also marks the account as not confirmed, so the admin checks the new details
         account.set(bank.name(), bank.code(), request.accountNumber(), resolved.account_name(),
                 recipientCode);
         accounts.save(account);
@@ -163,6 +170,10 @@ public class PayoutController {
         checkPassword(user, request.password());
         BankAccount account = accounts.findByMosque(mosque)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        // The general admin has to confirm the account before any money can leave (423)
+        if (!account.isVerified()) {
+            throw new ResponseStatusException(HttpStatus.LOCKED);
+        }
 
         // Step 1: set the money aside (fails with 409 if the balance is too small)
         Withdrawal withdrawal = service.reserve(mosque, account, amount);
@@ -292,7 +303,7 @@ public class PayoutController {
 
     private static AccountInfo toInfo(BankAccount account) {
         return new AccountInfo(account.getBankName(), account.getAccountName(),
-                account.maskedNumber());
+                account.maskedNumber(), account.isVerified());
     }
 
     private static WithdrawalItem toItem(Withdrawal w) {
