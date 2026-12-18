@@ -45,11 +45,6 @@ public class Mosque {
     }
 
     public void setStatus(MosqueStatus status) { this.status = status; }
-    public void setAddress(String address) { this.address = address; }
-    public void setCity(String city) { this.city = city; }
-    public void setCountry(String country) { this.country = country; }
-    public void setSecondContactName(String secondContactName) { this.secondContactName = secondContactName; }
-    public void setSecondContactPhone(String secondContactPhone) { this.secondContactPhone = secondContactPhone; }
 
     public Long getId() { return id; }
     public String getName() { return name; }
