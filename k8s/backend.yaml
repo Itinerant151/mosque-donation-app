@@ -1,5 +1,3 @@
-# The Spring Boot backend: one pod with health checks, and a Service in front of it.
-# Build the image first:  docker build -t sadaqahhub-backend:latest backend
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,7 +15,6 @@ spec:
       containers:
         - name: backend
           image: sadaqahhub-backend:latest
-          # The image is built on this laptop, so Kubernetes must not try to download it
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8081
@@ -34,26 +31,39 @@ spec:
                 secretKeyRef:
                   name: sadaqahhub-secrets
                   key: PAYSTACK_SECRET_KEY
-            # "simulate" records withdrawals without sending money; use "live" for real transfers
+            # Email is optional: without these two the app runs and simply sends no emails
+            - name: BREVO_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: sadaqahhub-secrets
+                  key: BREVO_API_KEY
+                  optional: true
+            - name: BREVO_SENDER_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: sadaqahhub-secrets
+                  key: BREVO_SENDER_EMAIL
+                  optional: true
+            # "log" = no emails; password reset codes are printed in the backend log (demo)
+            # "brevo" = real emails through Brevo
+            - name: EMAIL_MODE
+              value: "log"
             - name: PAYOUT_MODE
               value: simulate
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
               value: "true"
-          # Gives the app up to 150 seconds to start before the other checks begin
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
               port: 8081
             periodSeconds: 5
             failureThreshold: 30
-          # Restarts the pod if the app stops responding
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
               port: 8081
             periodSeconds: 20
             failureThreshold: 3
-          # Sends traffic only to a pod that is ready to answer
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
@@ -66,6 +76,7 @@ kind: Service
 metadata:
   name: backend
 spec:
+  type: ClusterIP
   selector:
     app: backend
   ports:

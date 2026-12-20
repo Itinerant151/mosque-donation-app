@@ -71,7 +71,7 @@ export function buildTourSteps({ user, spots, tabs, tabRef, backRef, panelRef })
   steps.push({
     ref: panelRef,
     title: 'The bottom bar',
-    text: 'These buttons take you around the app from any page. The gold one shows where you are.',
+    text: 'These buttons take you around the app from any page. Highlighted, so you know where you are.',
   });
   tabs.forEach((tab) => {
     const [title, text] = tabText(tab.key, user);
@@ -82,8 +82,7 @@ export function buildTourSteps({ user, spots, tabs, tabRef, backRef, panelRef })
   steps.push({
     ref: backRef,
     title: 'The Back button',
-    text: 'The round arrow at the top left of every page takes you one step back, so you never '
-      + 'have to scroll to the bottom to find Back. The Back button on your phone does the same.',
+    text: 'The round arrow at the top left of every page takes you one step back.',
   });
   return steps;
 }
