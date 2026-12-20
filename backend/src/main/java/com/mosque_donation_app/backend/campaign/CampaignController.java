@@ -36,11 +36,12 @@ public class CampaignController {
     // offline is the part of raised that the mosque recorded itself (cash received in person).
     record CampaignResponse(Long id, String title, String description, BigDecimal targetAmount,
                             BigDecimal raised, BigDecimal offline, String mosqueName, String city,
-                            String country) {
+                            String country, Long mosqueId) {
         static CampaignResponse from(Campaign c, BigDecimal raised, BigDecimal offline) {
             Mosque m = c.getMosque();
             return new CampaignResponse(c.getId(), c.getTitle(), c.getDescription(),
-                    c.getTargetAmount(), raised, offline, m.getName(), m.getCity(), m.getCountry());
+                    c.getTargetAmount(), raised, offline, m.getName(), m.getCity(), m.getCountry(),
+                    m.getId());
         }
     }
 

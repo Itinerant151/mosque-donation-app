@@ -31,7 +31,7 @@ public class SecurityConfig {
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/campaigns",
-                                "/api/campaigns/*/updates",
+                                "/api/campaigns/*/updates", "/api/mosques/*/public",
                                 "/api/donations/callback").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login",
                                 "/api/auth/forgot-password", "/api/auth/reset-password",

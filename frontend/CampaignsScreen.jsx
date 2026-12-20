@@ -16,7 +16,7 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
 }
 
-function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat }) {
+export function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat, onOpenMosque }) {
   const [amount, setAmount] = useState('');
   const [anonymous, setAnonymous] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState('');
@@ -237,7 +237,15 @@ function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat }) {
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{item.title}</Text>
-      <Text style={styles.mosque}>{item.mosqueName}, {item.city}, {item.country}</Text>
+      {onOpenMosque && item.mosqueId ? (
+        <Pressable onPress={() => onOpenMosque(item.mosqueId, item.mosqueName)}>
+          <Text style={[styles.mosque, styles.mosqueLink]}>
+            {item.mosqueName}, {item.city}, {item.country}
+          </Text>
+        </Pressable>
+      ) : (
+        <Text style={styles.mosque}>{item.mosqueName}, {item.city}, {item.country}</Text>
+      )}
       <Text style={styles.text}>{item.description}</Text>
 
       <View style={styles.track}>
@@ -307,7 +315,7 @@ function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat }) {
   );
 }
 
-export default function CampaignsScreen({ token, user, onLogin, onOpenChat }) {
+export default function CampaignsScreen({ token, user, onLogin, onOpenChat, onOpenMosque }) {
   const [campaigns, setCampaigns] = useState([]);
   const [message, setMessage] = useState('Loading...');
   const [notice, setNotice] = useState('');
@@ -388,7 +396,7 @@ export default function CampaignsScreen({ token, user, onLogin, onOpenChat }) {
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
           <CampaignCard item={item} token={token} user={user} onLogin={onLogin} onPaid={paid}
-            onOpenChat={onOpenChat} />
+            onOpenChat={onOpenChat} onOpenMosque={onOpenMosque} />
         )}
       />
     </View>
@@ -403,6 +411,7 @@ const makeStyles = () => StyleSheet.create({
   },
   title: { fontFamily: 'serif', fontSize: 20, color: colors.gold, marginBottom: 4 },
   mosque: { color: colors.placeholder, marginBottom: 8 },
+  mosqueLink: { color: colors.gold, textDecorationLine: 'underline' },
   text: { color: colors.cream, lineHeight: 22 },
   track: {
     height: 10, borderRadius: 5, borderWidth: 1, borderColor: colors.goldDark,
