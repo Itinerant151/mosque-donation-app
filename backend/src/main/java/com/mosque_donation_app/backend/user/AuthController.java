@@ -1,5 +1,6 @@
 package com.mosque_donation_app.backend.user;
 
+import com.mosque_donation_app.backend.email.EmailService;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueRepository;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
@@ -18,15 +19,22 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final long CODE_MINUTES = 15;     // how long a reset code works
+    private static final long RESEND_SECONDS = 60;   // the shortest gap between two codes
+    private static final int MAX_CODE_TRIES = 5;     // wrong guesses before the code is useless
+
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final MosqueRepository mosques;
+    private final EmailService emails;
 
     public AuthController(UserRepository users, PasswordEncoder encoder,
-                          MosqueRepository mosques) {
+                          MosqueRepository mosques, EmailService emails) {
         this.users = users;
         this.encoder = encoder;
         this.mosques = mosques;
+        this.emails = emails;
     }
 
     record RegisterRequest(String name, String email, String password) {
@@ -36,6 +44,12 @@ public class AuthController {
     }
 
     record ChangePasswordRequest(String currentPassword, String newPassword) {
+    }
+
+    record ForgotPasswordRequest(String email) {
+    }
+
+    record ResetPasswordRequest(String email, String code, String newPassword) {
     }
 
     // mosqueName is only filled in for a mosque representative
@@ -86,7 +100,7 @@ public class AuthController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
         byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
+        RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         user.setToken(Tokens.hash(token), Instant.now().plus(Duration.ofDays(7)));
         users.save(user);
@@ -112,6 +126,54 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         user.setPasswordHash(encoder.encode(request.newPassword()));
+        users.save(user);
+    }
+
+    // Emails a 6-digit code. The answer is the same whether or not the email has an account,
+    // so this cannot be used to find out who is registered.
+    @PostMapping("/forgot-password")
+    public void forgotPassword(@RequestBody ForgotPasswordRequest request) {
+        if (!Validation.email(request.email())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        users.findByEmail(request.email().trim().toLowerCase()).ifPresent(user -> {
+            Instant now = Instant.now();
+            // Asking again within a minute sends nothing, so nobody can flood an inbox
+            if (user.getResetSentAt() != null
+                    && user.getResetSentAt().plusSeconds(RESEND_SECONDS).isAfter(now)) {
+                return;
+            }
+            String code = String.format("%06d", RANDOM.nextInt(1_000_000));
+            user.setResetCode(encoder.encode(code), now, now.plus(Duration.ofMinutes(CODE_MINUTES)));
+            users.save(user);
+            emails.sendResetCode(user.getEmail(), user.getName(), code);
+        });
+    }
+
+    // Every failure gives the same 400, so the answer says nothing about the account
+    @PostMapping("/reset-password")
+    public void resetPassword(@RequestBody ResetPasswordRequest request) {
+        if (!Validation.email(request.email()) || request.code() == null
+                || !Validation.password(request.newPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        User user = users.findByEmail(request.email().trim().toLowerCase())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        Instant now = Instant.now();
+        if (user.getResetCodeHash() == null || user.getResetExpiry() == null
+                || now.isAfter(user.getResetExpiry())
+                || user.getResetAttempts() >= MAX_CODE_TRIES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        if (!encoder.matches(request.code().trim(), user.getResetCodeHash())) {
+            user.addResetAttempt();
+            users.save(user);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        user.setPasswordHash(encoder.encode(request.newPassword()));
+        user.clearResetCode();
+        // Anyone logged in with the old password is logged out
+        user.setToken(null, null);
         users.save(user);
     }
 }

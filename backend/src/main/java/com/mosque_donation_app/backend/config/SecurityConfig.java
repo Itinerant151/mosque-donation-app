@@ -33,6 +33,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/campaigns",
                                 "/api/donations/callback").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login",
+                                "/api/auth/forgot-password", "/api/auth/reset-password",
                                 "/api/mosques/register", "/admin.html", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("GENERAL_ADMIN")
