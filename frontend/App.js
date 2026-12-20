@@ -15,6 +15,7 @@ import LoginScreen from './LoginScreen';
 import MessagesScreen from './MessagesScreen';
 import MosqueCampaignsScreen from './MosqueCampaignsScreen';
 import MosqueRegisterScreen from './MosqueRegisterScreen';
+import MosqueScreen from './MosqueScreen';
 import NewCampaignScreen from './NewCampaignScreen';
 import PayoutScreen from './PayoutScreen';
 import ProfileScreen from './ProfileScreen';
@@ -91,6 +92,7 @@ function tabsFor(user) {
 function tabForPage(page) {
   if (page === 'changePassword' || page === 'about') return 'settings';
   if (page === 'chat') return 'messages';
+  if (page === 'mosquePage') return 'campaigns';
   return page;
 }
 
@@ -105,6 +107,7 @@ export default function App() {
   const [tour, setTour] = useState(false);
   const [receiptId, setReceiptId] = useState(null);
   const [chat, setChat] = useState(null); // { id, name } of the open conversation
+  const [mosquePage, setMosquePage] = useState(null); // { id, name } of the mosque being viewed
   const [unread, setUnread] = useState(0);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   // The pages you passed through, so Back returns to the page you just left
@@ -287,6 +290,12 @@ export default function App() {
     go('chat');
   }
 
+  // The public page of a mosque ('mosque' is the registration page, so this one is mosquePage)
+  function openMosque(id, name) {
+    setMosquePage({ id, name });
+    go('mosquePage');
+  }
+
   function renderPage() {
     if (page === 'splash') return <SplashScreen onFinish={() => setPage('welcome')} />;
     if (page === 'campaigns') {
@@ -296,6 +305,7 @@ export default function App() {
           user={session?.user}
           onLogin={() => go('login')}
           onOpenChat={openChat}
+          onOpenMosque={openMosque}
         />
       );
     }
@@ -320,6 +330,18 @@ export default function App() {
           user={session?.user}
           onOpenChat={openChat}
           registerBack={registerBack}
+        />
+      );
+    }
+    if (page === 'mosquePage') {
+      return (
+        <MosqueScreen
+          token={session?.token}
+          user={session?.user}
+          id={mosquePage?.id}
+          name={mosquePage?.name}
+          onLogin={() => go('login')}
+          onOpenChat={openChat}
         />
       );
     }
