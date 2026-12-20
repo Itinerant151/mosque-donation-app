@@ -10,6 +10,12 @@ import { API_URL } from './config';
 import GoldButton from './GoldButton';
 import { colors, shared } from './theme';
 
+// Updates show the date only
+function formatDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
+}
+
 function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat }) {
   const [amount, setAmount] = useState('');
   const [anonymous, setAnonymous] = useState(false);
@@ -19,6 +25,9 @@ function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  const [updates, setUpdates] = useState(null); // null until they have been loaded once
+  const [showUpdates, setShowUpdates] = useState(false);
+  const [updatesBusy, setUpdatesBusy] = useState(false);
   const styles = makeStyles();
 
   const raised = item.raised || 0;
@@ -164,6 +173,27 @@ function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat }) {
     }
   }
 
+  // Shows or hides the mosque's progress notes; they load the first time they are opened
+  async function toggleUpdates() {
+    if (showUpdates) {
+      setShowUpdates(false);
+      return;
+    }
+    setShowUpdates(true);
+    if (updates !== null || updatesBusy) return;
+    setUpdatesBusy(true);
+    try {
+      const response = await fetch(`${API_URL}/api/campaigns/${item.id}/updates`);
+      if (!response.ok) throw new Error();
+      setUpdates(await response.json());
+    } catch {
+      setShowUpdates(false);
+      setMessage('Could not load the updates.');
+    } finally {
+      setUpdatesBusy(false);
+    }
+  }
+
   const isCallback = (url) => url.includes('/api/donations/callback');
 
   function renderAction() {
@@ -229,6 +259,22 @@ function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat }) {
         </Pressable>
       ) : null}
       {message ? <Text style={[shared.message, styles.status]}>{message}</Text> : null}
+
+      <Pressable onPress={toggleUpdates}>
+        <Text style={styles.link}>{showUpdates ? 'Hide updates' : 'Updates from the mosque'}</Text>
+      </Pressable>
+      {showUpdates && updatesBusy ? (
+        <ActivityIndicator style={styles.updatesLoading} color={colors.gold} />
+      ) : null}
+      {showUpdates && !updatesBusy && updates && updates.length === 0 ? (
+        <Text style={styles.hint}>No updates yet.</Text>
+      ) : null}
+      {showUpdates && !updatesBusy && updates ? updates.map((u) => (
+        <View key={u.id} style={styles.update}>
+          <Text style={styles.updateDate}>{formatDate(u.date)}</Text>
+          <Text style={styles.text}>{u.body}</Text>
+        </View>
+      )) : null}
 
       <Modal visible={webUrl !== ''} animationType="slide" onRequestClose={closePayment}>
         <View style={styles.payment}>
@@ -374,6 +420,11 @@ const makeStyles = () => StyleSheet.create({
   cancel: { color: colors.gold, marginTop: 10, textDecorationLine: 'underline' },
   link: { color: colors.gold, textDecorationLine: 'underline', textAlign: 'center', marginTop: 12 },
   status: { color: colors.gold, fontWeight: 'bold' },
+  update: {
+    borderTopWidth: 1, borderTopColor: colors.goldDark, marginTop: 10, paddingTop: 8,
+  },
+  updateDate: { color: colors.placeholder, fontSize: 12, marginBottom: 2 },
+  updatesLoading: { marginTop: 10 },
   chips: { flexGrow: 0, marginBottom: 12 },
   chip: {
     borderWidth: 1, borderColor: colors.goldDark, borderRadius: 16,

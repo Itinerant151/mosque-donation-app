@@ -107,7 +107,29 @@ export default function App() {
   const [chat, setChat] = useState(null); // { id, name } of the open conversation
   const [unread, setUnread] = useState(0);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const goStart = () => setPage('start');
+  // The pages you passed through, so Back returns to the page you just left
+  const [trail, setTrail] = useState([]);
+  // A screen with steps of its own (a form inside a page) registers a function here. Back
+  // calls it first; it returns true when it stepped back inside the screen.
+  const innerBack = useRef(null);
+  const registerBack = (handler) => { innerBack.current = handler; };
+
+  // Opens a page and remembers where you came from. Opening a page that is already in the
+  // trail (Home, say) drops everything after it, so the trail never loops or grows forever.
+  function go(next) {
+    if (next === page) return;
+    setTrail((visited) => {
+      const at = visited.lastIndexOf(next);
+      return (at >= 0 ? visited.slice(0, at) : [...visited, page]).slice(-30);
+    });
+    setPage(next);
+  }
+
+  // After logging in or out the old trail is no longer valid, so start from Home again
+  function restart() {
+    setTrail(['welcome']);
+    setPage('start');
+  }
 
   // Spots the tour can point at: the home page buttons, the bottom bar, each of its buttons
   // and the Back button
@@ -184,18 +206,22 @@ export default function App() {
   }, [session?.token, page]);
 
   // One place that decides where Back goes; the phone's Back button and the on-screen
-  // Back button both use it
+  // Back button both use it. Back returns to the page you came from; with no trail it
+  // falls back to Home (and from Home to the welcome page).
   function goBack() {
     if (tour) {
       finishTour();
       return true;
     }
     if (page === 'splash' || page === 'welcome') return false; // let the phone leave the app
-    if (page === 'start') setPage('welcome');
-    else if (page === 'changePassword' || page === 'about') setPage('settings');
-    else if (page === 'receipt') setPage('myDonations');
-    else if (page === 'chat') setPage('messages');
-    else goStart();
+    if (innerBack.current && innerBack.current()) return true;
+    const previous = trail[trail.length - 1];
+    if (previous && previous !== 'splash') {
+      setTrail(trail.slice(0, -1));
+      setPage(previous);
+    } else {
+      setPage(page === 'start' ? 'welcome' : 'start');
+    }
     return true;
   }
 
@@ -203,7 +229,7 @@ export default function App() {
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => subscription.remove();
-  }, [page, tour, session]);
+  }, [page, tour, session, trail]);
 
   async function finishTour() {
     setTour(false);
@@ -219,7 +245,7 @@ export default function App() {
   // been seen yet
   async function handleLogin(data) {
     setSession(data);
-    goStart();
+    restart();
 
     // A new account keeps what the phone is showing and saves it as its own starting point
     const saved = await loadSettings(data);
@@ -238,7 +264,7 @@ export default function App() {
   // Logging out goes back to the visitor's settings; the account's own are kept for next time
   async function handleLogout() {
     setSession(null);
-    goStart();
+    restart();
     const saved = await loadSettings(null);
     applyMode(saved ? saved.mode : 'dark');
   }
@@ -258,7 +284,7 @@ export default function App() {
 
   function openChat(id, name) {
     setChat({ id, name });
-    setPage('chat');
+    go('chat');
   }
 
   function renderPage() {
@@ -268,21 +294,34 @@ export default function App() {
         <CampaignsScreen
           token={session?.token}
           user={session?.user}
-          onLogin={() => setPage('login')}
+          onLogin={() => go('login')}
           onOpenChat={openChat}
         />
       );
     }
-    if (page === 'zakat') return <ZakatScreen onBack={goStart} />;
-    if (page === 'newCampaign') return <NewCampaignScreen token={session?.token} onBack={goStart} />;
+    if (page === 'zakat') return <ZakatScreen onBack={goBack} />;
+    if (page === 'newCampaign') return <NewCampaignScreen token={session?.token} onBack={goBack} />;
     if (page === 'myCampaigns') {
-      return <MosqueCampaignsScreen token={session?.token} onBack={goStart} />;
+      return (
+        <MosqueCampaignsScreen
+          token={session?.token}
+          onBack={goBack}
+          registerBack={registerBack}
+        />
+      );
     }
     if (page === 'payouts') {
-      return <PayoutScreen token={session?.token} onBack={goStart} />;
+      return <PayoutScreen token={session?.token} onBack={goBack} />;
     }
     if (page === 'messages') {
-      return <MessagesScreen token={session?.token} user={session?.user} onOpenChat={openChat} />;
+      return (
+        <MessagesScreen
+          token={session?.token}
+          user={session?.user}
+          onOpenChat={openChat}
+          registerBack={registerBack}
+        />
+      );
     }
     if (page === 'chat') {
       return <ChatScreen token={session?.token} id={chat?.id} name={chat?.name} />;
@@ -291,10 +330,10 @@ export default function App() {
       return (
         <DonationHistoryScreen
           token={session?.token}
-          onBack={goStart}
+          onBack={goBack}
           onOpenReceipt={(id) => {
             setReceiptId(id);
-            setPage('receipt');
+            go('receipt');
           }}
         />
       );
@@ -304,7 +343,7 @@ export default function App() {
         <ReceiptScreen
           token={session?.token}
           id={receiptId}
-          onBack={() => setPage('myDonations')}
+          onBack={goBack}
         />
       );
     }
@@ -313,36 +352,37 @@ export default function App() {
         <ProfileScreen
           token={session?.token}
           onProfileChanged={handleProfileChanged}
-          onBack={goStart}
+          onBack={goBack}
         />
       );
     }
     if (page === 'changePassword') {
-      return <ChangePasswordScreen token={session?.token} onBack={() => setPage('settings')} />;
+      return <ChangePasswordScreen token={session?.token} onBack={goBack} />;
     }
-    if (page === 'about') return <AboutScreen onBack={() => setPage('settings')} />;
+    if (page === 'about') return <AboutScreen onBack={goBack} />;
     if (page === 'settings') {
       return (
         <SettingsScreen
           user={session?.user}
           mode={mode}
           onToggleMode={toggleMode}
-          onChangePassword={() => setPage('changePassword')}
+          onChangePassword={() => go('changePassword')}
           onGuide={() => {
-            setPage('start');
+            go('start');
             setTour(true);
           }}
-          onAbout={() => setPage('about')}
+          onAbout={() => go('about')}
         />
       );
     }
-    if (page === 'signup') return <SignUpScreen onBack={goStart} />;
-    if (page === 'mosque') return <MosqueRegisterScreen onBack={goStart} />;
+    if (page === 'signup') return <SignUpScreen onBack={goBack} />;
+    if (page === 'mosque') return <MosqueRegisterScreen onBack={goBack} />;
     if (page === 'login') {
       return (
         <LoginScreen
-          onBack={goStart}
+          onBack={goBack}
           onLogin={handleLogin}
+          registerBack={registerBack}
         />
       );
     }
@@ -351,21 +391,21 @@ export default function App() {
         <StartScreen
           user={session?.user}
           spotRefs={spotRefs}
-          onZakat={() => setPage('zakat')}
-          onNewCampaign={() => setPage('newCampaign')}
-          onPayouts={() => setPage('payouts')}
-          onMyDonations={() => setPage('myDonations')}
-          onSignUp={() => setPage('signup')}
-          onLogin={() => setPage('login')}
+          onZakat={() => go('zakat')}
+          onNewCampaign={() => go('newCampaign')}
+          onPayouts={() => go('payouts')}
+          onMyDonations={() => go('myDonations')}
+          onSignUp={() => go('signup')}
+          onLogin={() => go('login')}
           onLogout={handleLogout}
-          onRegisterMosque={() => setPage('mosque')}
+          onRegisterMosque={() => go('mosque')}
         />
       );
     }
     return (
       <WelcomeScreen
         onStart={() => {
-          goStart();
+          go('start');
           if (!tourSeen) setTour(true);
         }}
       />
@@ -413,7 +453,7 @@ export default function App() {
             return (
               <Pressable key={tab.key} ref={tabRef(tab.key)} collapsable={false}
                 accessibilityLabel={tab.label} accessibilityState={{ selected: on }}
-                style={styles.tab} onPress={() => setPage(tab.key)}>
+                style={styles.tab} onPress={() => go(tab.key)}>
                 {/* Gold bar on the top edge of the panel above the page you are on */}
                 <View style={[styles.indicator, on && { backgroundColor: colors.gold }]} />
                 <View style={styles.iconWrap}>

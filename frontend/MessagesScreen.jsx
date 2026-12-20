@@ -15,7 +15,7 @@ function formatWhen(value) {
     : date.toLocaleDateString();
 }
 
-export default function MessagesScreen({ token, user, onOpenChat }) {
+export default function MessagesScreen({ token, user, onOpenChat, registerBack }) {
   const [items, setItems] = useState([]);
   const [message, setMessage] = useState('Loading...');
   const [picking, setPicking] = useState(false);
@@ -51,6 +51,20 @@ export default function MessagesScreen({ token, user, onOpenChat }) {
     const timer = setInterval(load, 15000);
     return () => clearInterval(timer);
   }, []);
+
+  // Back leaves the mosque list and returns to your conversations
+  useEffect(() => {
+    if (!registerBack) return undefined;
+    registerBack(() => {
+      if (picking) {
+        setPicking(false);
+        setStatus('');
+        return true;
+      }
+      return false;
+    });
+    return () => registerBack(null);
+  }, [picking]);
 
   async function startPicking() {
     setPicking(true);

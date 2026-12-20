@@ -11,7 +11,7 @@ const LABELS = {
 };
 const money = (n) => `₦${Number(n).toLocaleString()}`;
 
-export default function MosqueCampaignsScreen({ token, onBack }) {
+export default function MosqueCampaignsScreen({ token, onBack, registerBack }) {
   const [items, setItems] = useState([]);
   const [message, setMessage] = useState('Loading...');
   const [notice, setNotice] = useState('');
@@ -30,6 +30,13 @@ export default function MosqueCampaignsScreen({ token, onBack }) {
   const [voidId, setVoidId] = useState(null);
   const [voidReason, setVoidReason] = useState('');
   const [voidMessage, setVoidMessage] = useState('');
+
+  // The form for posting a progress update, and the updates already posted
+  const [postId, setPostId] = useState(null);
+  const [postText, setPostText] = useState('');
+  const [postMessage, setPostMessage] = useState('');
+  const [updatesById, setUpdatesById] = useState({});
+  const [shownUpdatesId, setShownUpdatesId] = useState(null);
 
   const [busy, setBusy] = useState(false);
   const styles = makeStyles();
@@ -68,6 +75,22 @@ export default function MosqueCampaignsScreen({ token, onBack }) {
     load();
     loadReceived();
   }, []);
+
+  // Back closes an open form first, and only then leaves the page
+  useEffect(() => {
+    if (!registerBack) return undefined;
+    registerBack(() => {
+      if (confirmId !== null || recordId !== null || voidId !== null || postId !== null) {
+        setConfirmId(null);
+        setRecordId(null);
+        setVoidId(null);
+        setPostId(null);
+        return true;
+      }
+      return false;
+    });
+    return () => registerBack(null);
+  }, [confirmId, recordId, voidId, postId]);
 
   async function closeCampaign(id) {
     try {
@@ -164,6 +187,70 @@ export default function MosqueCampaignsScreen({ token, onBack }) {
     }
   }
 
+  async function loadUpdates(id) {
+    try {
+      const response = await fetch(`${API_URL}/api/campaigns/${id}/updates`);
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      setUpdatesById((current) => ({ ...current, [id]: data }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function toggleUpdates(id) {
+    if (shownUpdatesId === id) {
+      setShownUpdatesId(null);
+      return;
+    }
+    if (!updatesById[id]) {
+      const ok = await loadUpdates(id);
+      if (!ok) {
+        setNotice('Could not load the updates.');
+        return;
+      }
+    }
+    setShownUpdatesId(id);
+  }
+
+  function openPost(id) {
+    setConfirmId(null);
+    setRecordId(null);
+    setPostId(id);
+    setPostText('');
+    setPostMessage('');
+  }
+
+  async function postUpdate(id) {
+    if (busy) return;
+    if (!postText.trim()) {
+      setPostMessage('Write the update first.');
+      return;
+    }
+    setBusy(true);
+    setPostMessage('Please wait...');
+    try {
+      const response = await fetch(`${API_URL}/api/campaigns/${id}/updates`, {
+        method: 'POST',
+        headers: jsonHeaders,
+        body: JSON.stringify({ body: postText }),
+      });
+      if (!response.ok) {
+        setPostMessage('Could not post the update. Please try again.');
+        return;
+      }
+      setPostId(null);
+      setNotice('Update posted. Donors can see it now.');
+      await loadUpdates(id);
+      setShownUpdatesId(id);
+    } catch {
+      setPostMessage('Cannot reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function renderActions(item) {
     if (confirmId === item.id) {
       return (
@@ -210,6 +297,47 @@ export default function MosqueCampaignsScreen({ token, onBack }) {
     );
   }
 
+  // Posting and reading progress updates works on every campaign, even a finished one
+  function renderPost(item) {
+    const shown = shownUpdatesId === item.id;
+    const posted = updatesById[item.id] || [];
+    return (
+      <>
+        {postId === item.id ? (
+          <View style={styles.confirm}>
+            <Text style={styles.text}>
+              Tell your donors what is new, for example "The roof work has started". Updates
+              cannot be edited or deleted afterwards.
+            </Text>
+            <TextInput style={[shared.input, styles.multiline]} placeholder="What is new?"
+              placeholderTextColor={colors.placeholder} value={postText}
+              onChangeText={setPostText} multiline maxLength={1000} />
+            <Text style={styles.small}>{postText.length}/1000</Text>
+            <GoldButton label="Post update" onPress={() => postUpdate(item.id)} />
+            {postMessage ? <Text style={[shared.message, styles.strong]}>{postMessage}</Text> : null}
+            <Pressable onPress={() => setPostId(null)}>
+              <Text style={shared.message}>Cancel</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable onPress={() => openPost(item.id)}>
+            <Text style={styles.link}>Post an update</Text>
+          </Pressable>
+        )}
+        <Pressable onPress={() => toggleUpdates(item.id)}>
+          <Text style={styles.link}>{shown ? 'Hide posted updates' : 'See posted updates'}</Text>
+        </Pressable>
+        {shown && posted.length === 0 ? <Text style={styles.small}>No updates yet.</Text> : null}
+        {shown ? posted.map((u) => (
+          <View key={u.id} style={styles.update}>
+            <Text style={styles.updateDate}>{new Date(u.date).toLocaleDateString()}</Text>
+            <Text style={styles.text}>{u.body}</Text>
+          </View>
+        )) : null}
+      </>
+    );
+  }
+
   function renderCard(item) {
     const percent = Math.min(100, (item.raised / item.targetAmount) * 100);
     return (
@@ -225,6 +353,7 @@ export default function MosqueCampaignsScreen({ token, onBack }) {
         ) : null}
 
         {item.status === 'ACTIVE' ? renderActions(item) : null}
+        {renderPost(item)}
       </View>
     );
   }
@@ -326,4 +455,9 @@ const makeStyles = () => StyleSheet.create({
   },
   bar: { height: '100%', backgroundColor: colors.gold },
   confirm: { marginTop: 12 },
+  multiline: { minHeight: 100, textAlignVertical: 'top' },
+  update: {
+    borderTopWidth: 1, borderTopColor: colors.goldDark, marginTop: 10, paddingTop: 8,
+  },
+  updateDate: { color: colors.placeholder, fontSize: 12, marginBottom: 2 },
 });
