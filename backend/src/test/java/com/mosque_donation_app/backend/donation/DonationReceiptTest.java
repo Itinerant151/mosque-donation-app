@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 import com.mosque_donation_app.backend.campaign.Campaign;
 import com.mosque_donation_app.backend.campaign.CampaignRepository;
 import com.mosque_donation_app.backend.mosque.Mosque;
-import com.mosque_donation_app.backend.mosque.MosqueRepository;
+import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
 import java.math.BigDecimal;
@@ -23,7 +23,7 @@ class DonationReceiptTest {
 
     private final DonationRepository donations = mock(DonationRepository.class);
     private final DonationController controller = new DonationController(
-            donations, mock(CampaignRepository.class), mock(MosqueRepository.class),
+            donations, mock(CampaignRepository.class), mock(MosqueAccess.class),
             mock(PaystackClient.class));
 
     private static User donor(long id, String name, String email) {
@@ -81,6 +81,23 @@ class DonationReceiptTest {
                 assertThrows(ResponseStatusException.class, () -> controller.receipt(7L, sodiq));
 
         assertEquals(404, thrown.getStatusCode().value());
+    }
+
+    @Test
+    void aZakatPaymentShowsAsZakatOnTheReceipt() {
+        User ali = donor(1L, "Ali", "ali@gmail.com");
+        Mosque mosque = mock(Mosque.class);
+        when(mosque.getName()).thenReturn("Central Mosque");
+        Donation stored = Donation.zakat("SH-2", new BigDecimal("62500"), ali, mosque,
+                "exp://example");
+        stored.setStatus(Donation.Status.SUCCESS);
+        when(donations.findById(8L)).thenReturn(Optional.of(stored));
+
+        DonationController.Receipt receipt = controller.receipt(8L, ali);
+
+        assertEquals("Zakat", receipt.campaign());
+        assertEquals("Central Mosque", receipt.mosque());
+        assertEquals(new BigDecimal("62500"), receipt.amount());
     }
 
     @Test

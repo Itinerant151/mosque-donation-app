@@ -1,6 +1,7 @@
 package com.mosque_donation_app.backend.donation;
 
 import com.mosque_donation_app.backend.campaign.Campaign;
+import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.user.User;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
@@ -37,6 +38,11 @@ public class Donation {
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean offline;
 
+    // True for Zakat that a mosque approved and the donor then paid. It belongs to no campaign,
+    // so the mosque is stored on the donation itself.
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean zakat;
+
     // For offline gifts only: who gave (optional) and a note from the mosque (optional)
     private String donorName;
     private String note;
@@ -50,6 +56,10 @@ public class Donation {
 
     @ManyToOne
     private Campaign campaign;
+
+    // Only set for Zakat; a campaign donation finds its mosque through its campaign
+    @ManyToOne
+    private Mosque mosque;
 
     protected Donation() {
     }
@@ -78,6 +88,19 @@ public class Donation {
         return donation;
     }
 
+    // Zakat paid online to a mosque that approved the donor's request
+    public static Donation zakat(String reference, BigDecimal amount, User donor, Mosque mosque,
+                                 String returnUrl) {
+        Donation donation = new Donation();
+        donation.reference = reference;
+        donation.amount = amount;
+        donation.donor = donor;
+        donation.mosque = mosque;
+        donation.returnUrl = returnUrl;
+        donation.zakat = true;
+        return donation;
+    }
+
     public void setStatus(Status status) { this.status = status; }
 
     public void markVoided(String reason) {
@@ -87,6 +110,14 @@ public class Donation {
 
     public boolean isVoided() { return voidReason != null; }
 
+    // The mosque this money belongs to: the one stored on it (Zakat) or its campaign's mosque
+    public Mosque owner() {
+        if (mosque != null) {
+            return mosque;
+        }
+        return campaign != null ? campaign.getMosque() : null;
+    }
+
     public Long getId() { return id; }
     public String getReference() { return reference; }
     public BigDecimal getAmount() { return amount; }
@@ -95,9 +126,11 @@ public class Donation {
     public String getReturnUrl() { return returnUrl; }
     public boolean isAnonymous() { return anonymous; }
     public boolean isOffline() { return offline; }
+    public boolean isZakat() { return zakat; }
     public String getDonorName() { return donorName; }
     public String getNote() { return note; }
     public String getVoidReason() { return voidReason; }
     public User getDonor() { return donor; }
     public Campaign getCampaign() { return campaign; }
+    public Mosque getMosque() { return mosque; }
 }

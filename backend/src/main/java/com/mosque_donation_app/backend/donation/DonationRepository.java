@@ -17,6 +17,11 @@ public interface DonationRepository extends JpaRepository<Donation, Long> {
     // Every donation to any campaign of one mosque, newest first; the controller picks which to show
     List<Donation> findByCampaign_MosqueOrderByCreatedAtDesc(Mosque mosque);
 
+    // Campaign donations and Zakat for one mosque, newest first
+    @Query("select d from Donation d left join d.campaign c "
+            + "where d.mosque = ?1 or c.mosque = ?1 order by d.createdAt desc")
+    List<Donation> findAllForMosque(Mosque mosque);
+
     @Query("select coalesce(sum(d.amount), 0) from Donation d where d.campaign = ?1 and d.status = ?2")
     BigDecimal total(Campaign campaign, Donation.Status status);
 
@@ -25,8 +30,9 @@ public interface DonationRepository extends JpaRepository<Donation, Long> {
             + "where d.campaign = ?1 and d.status = ?2 and d.offline = true")
     BigDecimal offlineTotal(Campaign campaign, Donation.Status status);
 
-    // Money that really arrived through Paystack for one mosque: this is what can be withdrawn
-    @Query("select coalesce(sum(d.amount), 0) from Donation d "
-            + "where d.campaign.mosque = ?1 and d.status = ?2 and d.offline = false")
+    // Money that really arrived through Paystack for one mosque, campaign gifts and Zakat:
+    // this is what can be withdrawn
+    @Query("select coalesce(sum(d.amount), 0) from Donation d left join d.campaign c "
+            + "where (d.mosque = ?1 or c.mosque = ?1) and d.status = ?2 and d.offline = false")
     BigDecimal onlineTotal(Mosque mosque, Donation.Status status);
 }

@@ -15,7 +15,7 @@ function Spot({ spotRef, children }) {
 // App.js. This screen only keeps the buttons that the bottom bar does not have, and hands
 // their refs to the tour through spotRefs.
 export default function StartScreen({
-  user, spotRefs, onZakat, onNewCampaign, onPayouts, onMyDonations,
+  user, spotRefs, onZakat, onNewCampaign, onPayouts, onMyDonations, onMembers, onCommittee,
   onSignUp, onLogin, onLogout, onRegisterMosque,
 }) {
   const isMosque = user?.role === 'MOSQUE_ADMIN';
@@ -36,6 +36,12 @@ export default function StartScreen({
                 </Spot>
                 <Spot spotRef={spotRefs.payouts}>
                   <GoldButton label="Withdrawals" onPress={onPayouts} />
+                </Spot>
+                <Spot spotRef={null}>
+                  <GoldButton label="Members" onPress={onMembers} />
+                </Spot>
+                <Spot spotRef={null}>
+                  <GoldButton label="Committee" onPress={onCommittee} />
                 </Spot>
               </>
             ) : (

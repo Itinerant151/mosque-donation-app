@@ -3,7 +3,7 @@ package com.mosque_donation_app.backend.donation;
 import com.mosque_donation_app.backend.campaign.Campaign;
 import com.mosque_donation_app.backend.campaign.CampaignRepository;
 import com.mosque_donation_app.backend.mosque.Mosque;
-import com.mosque_donation_app.backend.mosque.MosqueRepository;
+import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
@@ -25,14 +25,14 @@ public class DonationController {
 
     private final DonationRepository donations;
     private final CampaignRepository campaigns;
-    private final MosqueRepository mosques;
+    private final MosqueAccess access;
     private final PaystackClient paystack;
 
     public DonationController(DonationRepository donations, CampaignRepository campaigns,
-                              MosqueRepository mosques, PaystackClient paystack) {
+                              MosqueAccess access, PaystackClient paystack) {
         this.donations = donations;
         this.campaigns = campaigns;
-        this.mosques = mosques;
+        this.access = access;
         this.paystack = paystack;
     }
 
@@ -53,6 +53,7 @@ public class DonationController {
     record DonationStatus(String status) {
     }
 
+    // For Zakat the campaign shows as "Zakat"
     record HistoryItem(Long id, String campaign, String mosque, BigDecimal amount, Instant date,
                        boolean anonymous) {
     }
@@ -114,7 +115,7 @@ public class DonationController {
     @ResponseStatus(HttpStatus.CREATED)
     public ReceivedItem recordOffline(@RequestBody NewOfflineDonation request,
                                       @AuthenticationPrincipal User user) {
-        Mosque mosque = approvedMosque(user);
+        Mosque mosque = access.approvedMosque(user);
         BigDecimal amount = request.amount();
         String donorName = clean(request.donorName());
         String note = clean(request.note());
@@ -143,7 +144,7 @@ public class DonationController {
     @PostMapping("/{id}/void")
     public ReceivedItem voidOffline(@PathVariable Long id, @RequestBody VoidRequest request,
                                     @AuthenticationPrincipal User user) {
-        Mosque mosque = approvedMosque(user);
+        Mosque mosque = access.approvedMosque(user);
         String reason = clean(request.reason());
         if (reason == null || reason.length() > 255) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -163,9 +164,7 @@ public class DonationController {
     public List<HistoryItem> mine(@AuthenticationPrincipal User user) {
         return donations.findByDonorAndStatusOrderByCreatedAtDesc(user, Donation.Status.SUCCESS)
                 .stream()
-                .map(d -> new HistoryItem(d.getId(), d.getCampaign().getTitle(),
-                        d.getCampaign().getMosque() != null
-                                ? d.getCampaign().getMosque().getName() : "",
+                .map(d -> new HistoryItem(d.getId(), title(d), mosqueName(d),
                         d.getAmount(), d.getCreatedAt(), d.isAnonymous()))
                 .toList();
     }
@@ -177,18 +176,16 @@ public class DonationController {
                 .filter(d -> d.getStatus() == Donation.Status.SUCCESS
                         && d.getDonor() != null && d.getDonor().getId().equals(user.getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        Campaign campaign = donation.getCampaign();
         return new Receipt(donation.getReference(), user.getName(), user.getEmail(),
-                donation.getAmount(), donation.getCreatedAt(), campaign.getTitle(),
-                campaign.getMosque() != null ? campaign.getMosque().getName() : "",
-                donation.isAnonymous());
+                donation.getAmount(), donation.getCreatedAt(), title(donation),
+                mosqueName(donation), donation.isAnonymous());
     }
 
-    // Gifts to the logged-in mosque's own campaigns, including its offline entries and voided ones
+    // Gifts to the logged-in mosque, including its offline entries, voided ones and Zakat
     @GetMapping("/received")
     public List<ReceivedItem> received(@AuthenticationPrincipal User user) {
-        Mosque mosque = approvedMosque(user);
-        return donations.findByCampaign_MosqueOrderByCreatedAtDesc(mosque)
+        Mosque mosque = access.approvedMosque(user);
+        return donations.findAllForMosque(mosque)
                 .stream()
                 .filter(d -> d.getStatus() == Donation.Status.SUCCESS || d.isVoided())
                 .map(DonationController::toReceived)
@@ -254,15 +251,6 @@ public class DonationController {
         }
     }
 
-    // The mosque of the logged-in representative; anyone else is turned away
-    private Mosque approvedMosque(User user) {
-        if (user.getRole() != Role.MOSQUE_ADMIN) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        return mosques.findFirstByRepresentativeAndStatus(user, MosqueStatus.APPROVED)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-    }
-
     private static ReceivedItem toReceived(Donation d) {
         String donor;
         if (d.isOffline()) {
@@ -270,8 +258,18 @@ public class DonationController {
         } else {
             donor = d.isAnonymous() || d.getDonor() == null ? "Anonymous" : d.getDonor().getName();
         }
-        return new ReceivedItem(d.getId(), d.getCampaign().getTitle(), donor, d.getAmount(),
+        return new ReceivedItem(d.getId(), title(d), donor, d.getAmount(),
                 d.getCreatedAt(), d.isOffline(), d.isVoided(), d.getNote(), d.getVoidReason());
+    }
+
+    // Zakat belongs to no campaign, so it is shown under the name "Zakat"
+    private static String title(Donation d) {
+        return d.isZakat() ? "Zakat" : d.getCampaign().getTitle();
+    }
+
+    private static String mosqueName(Donation d) {
+        Mosque mosque = d.owner();
+        return mosque != null ? mosque.getName() : "";
     }
 
     // Trims the text; empty text becomes null

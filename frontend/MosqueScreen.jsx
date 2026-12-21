@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CampaignCard } from './CampaignsScreen';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
@@ -20,6 +20,7 @@ export default function MosqueScreen({ token, user, id, name, onLogin, onOpenCha
   const [page, setPage] = useState(null);
   const [message, setMessage] = useState('Loading...');
   const [notice, setNotice] = useState('');
+  const [membership, setMembership] = useState(null);
   const loaded = useRef(false);
   const styles = makeStyles();
 
@@ -40,10 +41,61 @@ export default function MosqueScreen({ token, user, id, name, onLogin, onOpenCha
       });
   }
 
+  const isDonor = Boolean(token) && user?.role === 'DONOR';
+
+  // Whether this donor has already joined this mosque
+  function loadMembership() {
+    if (!isDonor) return;
+    fetch(`${API_URL}/api/members/mine`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((list) => setMembership(list.find((m) => String(m.mosqueId) === String(id)) || null))
+      .catch(() => {});
+  }
+
+  async function join() {
+    try {
+      const response = await fetch(`${API_URL}/api/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ mosqueId: id }),
+      });
+      if (response.status === 201 || response.status === 409) {
+        setNotice('You are now a member of this mosque.');
+        loadMembership();
+      } else {
+        setNotice('Could not join this mosque.');
+      }
+    } catch {
+      setNotice('Cannot reach the server.');
+    }
+  }
+
+  async function leave() {
+    if (!membership) return;
+    try {
+      const response = await fetch(`${API_URL}/api/members/${membership.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) {
+        setNotice('You have left this mosque.');
+        setMembership(null);
+      } else {
+        setNotice('Could not leave this mosque.');
+      }
+    } catch {
+      setNotice('Cannot reach the server.');
+    }
+  }
+
   useEffect(() => {
     load();
+    loadMembership();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') load();
+      if (state === 'active') {
+        load();
+        loadMembership();
+      }
     });
     return () => subscription.remove();
   }, []);
@@ -88,6 +140,22 @@ export default function MosqueScreen({ token, user, id, name, onLogin, onOpenCha
 
       {page && token && user?.role === 'DONOR' ? (
         <GoldButton label="Message this mosque" onPress={messageMosque} />
+      ) : null}
+
+      {page && isDonor ? (
+        membership ? (
+          <>
+            <Text style={[shared.message, styles.strong]}>
+              You are a member of this mosque
+              {membership.department ? ` (${membership.department})` : ''}.
+            </Text>
+            <Pressable onPress={leave}>
+              <Text style={styles.link}>Leave this mosque</Text>
+            </Pressable>
+          </>
+        ) : (
+          <GoldButton label="Join this mosque" onPress={join} />
+        )
       ) : null}
 
       {page ? (
@@ -139,6 +207,9 @@ const makeStyles = () => StyleSheet.create({
   },
   badgeText: { color: colors.gold, marginLeft: 6 },
   strong: { color: colors.gold, fontWeight: 'bold' },
+  link: {
+    color: colors.gold, textDecorationLine: 'underline', textAlign: 'center', marginBottom: 12,
+  },
   section: {
     color: colors.gold, fontWeight: 'bold', letterSpacing: 1.5, marginTop: 16, marginBottom: 10,
   },
