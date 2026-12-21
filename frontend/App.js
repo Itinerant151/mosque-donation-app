@@ -24,10 +24,13 @@ import SettingsScreen from './SettingsScreen';
 import SignUpScreen from './SignUpScreen';
 import SplashScreen from './SplashScreen';
 import SpotlightTour from './SpotlightTour';
+import CommitteeScreen from './CommitteeScreen';
+import MembersScreen from './MembersScreen';
 import StartScreen from './StartScreen';
 import { applyTheme, colors } from './theme';
 import { buildTourSteps } from './tourSteps';
 import WelcomeScreen from './WelcomeScreen';
+import ZakatRequestsScreen from './ZakatRequestsScreen';
 import ZakatScreen from './ZakatScreen';
 
 // The part of a storage key that tells accounts apart; visitors who are not logged in share one
@@ -82,7 +85,9 @@ function tabsFor(user) {
     return [home, campaigns, { key: 'zakat', label: 'Zakat', icon: 'calculator' }, settings];
   }
   if (user.role === 'MOSQUE_ADMIN') {
-    return [home, { ...campaigns, key: 'myCampaigns' }, messages, profile, settings];
+    // For a mosque account the Zakat button opens the requests it has received
+    const zakatRequests = { key: 'zakat', label: 'Zakat', icon: 'hand-coin-outline' };
+    return [home, { ...campaigns, key: 'myCampaigns' }, zakatRequests, messages, profile, settings];
   }
   if (user.role === 'DONOR') return [home, campaigns, messages, profile, settings];
   return [home, profile, settings];
@@ -93,6 +98,8 @@ function tabForPage(page) {
   if (page === 'changePassword' || page === 'about') return 'settings';
   if (page === 'chat') return 'messages';
   if (page === 'mosquePage') return 'campaigns';
+  if (page === 'zakatRequests') return 'zakat';
+  if (page === 'members' || page === 'committee') return 'start';
   return page;
 }
 
@@ -309,7 +316,45 @@ export default function App() {
         />
       );
     }
-    if (page === 'zakat') return <ZakatScreen onBack={goBack} />;
+    if (page === 'zakat') {
+      // A mosque account sees the Zakat requests sent to it; everyone else gets the calculator
+      if (session?.user?.role === 'MOSQUE_ADMIN') {
+        return (
+          <ZakatRequestsScreen
+            token={session?.token}
+            user={session?.user}
+            onBack={goBack}
+            registerBack={registerBack}
+          />
+        );
+      }
+      return (
+        <ZakatScreen
+          token={session?.token}
+          user={session?.user}
+          onBack={goBack}
+          onLogin={() => go('login')}
+          onOpenRequests={() => go('zakatRequests')}
+          registerBack={registerBack}
+        />
+      );
+    }
+    if (page === 'zakatRequests') {
+      return (
+        <ZakatRequestsScreen
+          token={session?.token}
+          user={session?.user}
+          onBack={goBack}
+          registerBack={registerBack}
+        />
+      );
+    }
+    if (page === 'members') {
+      return <MembersScreen token={session?.token} onBack={goBack} registerBack={registerBack} />;
+    }
+    if (page === 'committee') {
+      return <CommitteeScreen token={session?.token} onBack={goBack} registerBack={registerBack} />;
+    }
     if (page === 'newCampaign') return <NewCampaignScreen token={session?.token} onBack={goBack} />;
     if (page === 'myCampaigns') {
       return (
@@ -417,6 +462,8 @@ export default function App() {
           onNewCampaign={() => go('newCampaign')}
           onPayouts={() => go('payouts')}
           onMyDonations={() => go('myDonations')}
+          onMembers={() => go('members')}
+          onCommittee={() => go('committee')}
           onSignUp={() => go('signup')}
           onLogin={() => go('login')}
           onLogout={handleLogout}
