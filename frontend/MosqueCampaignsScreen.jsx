@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 const LABELS = {
@@ -368,7 +369,7 @@ export default function MosqueCampaignsScreen({ token, onBack, registerBack }) {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={shared.heading}>My campaigns</Text>
       {notice ? <Text style={[shared.message, styles.strong]}>{notice}</Text> : null}
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
 
       {active.length ? <Text style={styles.section}>ACTIVE</Text> : null}
       {active.map(renderCard)}

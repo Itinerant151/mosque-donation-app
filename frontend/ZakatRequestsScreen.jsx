@@ -2,12 +2,13 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text,
+  AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text,
   TextInput, View,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import Loading, { Status } from './Loading';
 import { colors, shared } from './theme';
 
 const money = (n) => `₦${Number(n).toLocaleString()}`;
@@ -201,7 +202,7 @@ function MosqueRequests({ token, onBack, registerBack }) {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={shared.heading}>Zakat requests</Text>
       {notice ? <Text style={[shared.message, styles.strong]}>{notice}</Text> : null}
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
 
       {waiting.length ? <Text style={styles.section}>WAITING FOR YOU</Text> : null}
       {waiting.map(renderCard)}
@@ -383,7 +384,7 @@ function DonorRequests({ token, onBack }) {
       <Text style={shared.heading}>My Zakat requests</Text>
       {waiting && !webUrl ? (
         <View style={styles.card}>
-          <ActivityIndicator color={colors.gold} />
+          <Loading label="" />
           <Text style={[shared.message, styles.strong]}>
             Waiting for your payment to be confirmed...
           </Text>
@@ -393,7 +394,7 @@ function DonorRequests({ token, onBack }) {
         </View>
       ) : null}
       {notice ? <Text style={[shared.message, styles.strong]}>{notice}</Text> : null}
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
       {items.map(renderCard)}
       <Pressable onPress={onBack}>
         <Text style={shared.message}>Back</Text>

@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { API_URL } from './config';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 // Today shows the time; earlier days show the date and time
@@ -130,7 +131,7 @@ export default function ChatScreen({ token, id, name }) {
             </View>
           ) : null}
         </ScrollView>
-        {status ? <Text style={shared.message}>{status}</Text> : null}
+        <Status text={status} />
         <View style={styles.composer}>
           <TextInput style={styles.input} value={text} onChangeText={setText}
             placeholder="Write a message" placeholderTextColor={colors.placeholder}

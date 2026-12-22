@@ -3,6 +3,7 @@ package com.mosque_donation_app.backend.zakat;
 import com.mosque_donation_app.backend.donation.Donation;
 import com.mosque_donation_app.backend.donation.DonationRepository;
 import com.mosque_donation_app.backend.donation.PaystackClient;
+import com.mosque_donation_app.backend.email.EmailService;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.mosque.MosqueRepository;
@@ -39,15 +40,17 @@ public class ZakatController {
     private final MosqueAccess access;
     private final DonationRepository donations;
     private final PaystackClient paystack;
+    private final EmailService email;
 
     public ZakatController(ZakatRequestRepository requests, MosqueRepository mosques,
                            MosqueAccess access, DonationRepository donations,
-                           PaystackClient paystack) {
+                           PaystackClient paystack, EmailService email) {
         this.requests = requests;
         this.mosques = mosques;
         this.access = access;
         this.donations = donations;
         this.paystack = paystack;
+        this.email = email;
     }
 
     record NewRequest(Long mosqueId, BigDecimal wealth, BigDecimal nisab, BigDecimal zakatDue,
@@ -113,7 +116,14 @@ public class ZakatController {
         if (requests.countByDonorAndStatus(user, ZakatRequest.Status.PENDING) >= MAX_PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        return toMine(requests.save(new ZakatRequest(user, mosque, wealth, nisab, due, amount)));
+        ZakatRequest saved = requests.save(
+                new ZakatRequest(user, mosque, wealth, nisab, due, amount));
+        User representative = mosque.getRepresentative();
+        if (representative != null) {
+            email.sendZakatRequest(representative.getEmail(), representative.getName(),
+                    user.getName(), amount);
+        }
+        return toMine(saved);
     }
 
     @GetMapping("/requests/mine")
@@ -191,7 +201,10 @@ public class ZakatController {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
         zakat.approve(user);
-        return toIncoming(requests.save(zakat));
+        ZakatRequest saved = requests.save(zakat);
+        email.sendZakatApproved(saved.getDonor().getEmail(), saved.getDonor().getName(),
+                mosque.getName(), saved.getAmount());
+        return toIncoming(saved);
     }
 
     @PostMapping("/requests/{id}/decline")
@@ -208,7 +221,10 @@ public class ZakatController {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
         zakat.decline(user, reason);
-        return toIncoming(requests.save(zakat));
+        ZakatRequest saved = requests.save(zakat);
+        email.sendZakatDeclined(saved.getDonor().getEmail(), saved.getDonor().getName(),
+                mosque.getName(), saved.getAmount(), reason);
+        return toIncoming(saved);
     }
 
     // ---- helpers ----

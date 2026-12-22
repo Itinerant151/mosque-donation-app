@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 // A mosque has two logins: the Imam who registered it and one committee member. Both can do
@@ -117,7 +118,7 @@ export default function CommitteeScreen({ token, onBack, registerBack }) {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={shared.heading}>Committee</Text>
       {notice ? <Text style={[shared.message, styles.strong]}>{notice}</Text> : null}
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
 
       {overview ? (
         <>

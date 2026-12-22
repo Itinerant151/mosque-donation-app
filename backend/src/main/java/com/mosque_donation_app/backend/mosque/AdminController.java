@@ -1,6 +1,8 @@
 package com.mosque_donation_app.backend.mosque;
 
+import com.mosque_donation_app.backend.email.EmailService;
 import com.mosque_donation_app.backend.user.Role;
+import com.mosque_donation_app.backend.user.User;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,8 +15,11 @@ public class AdminController {
 
     private final MosqueRepository mosques;
 
-    public AdminController(MosqueRepository mosques) {
+    private final EmailService email;
+
+    public AdminController(MosqueRepository mosques, EmailService email) {
         this.mosques = mosques;
+        this.email = email;
     }
 
     record PendingMosque(Long id, String name, String address, String city, String country,
@@ -37,13 +42,20 @@ public class AdminController {
     public void approve(@PathVariable Long id) {
         Mosque mosque = findPending(id);
         mosque.setStatus(MosqueStatus.APPROVED);
-        mosque.getRepresentative().setRole(Role.MOSQUE_ADMIN);
+        User representative = mosque.getRepresentative();
+        representative.setRole(Role.MOSQUE_ADMIN);
+        email.sendMosqueApproved(representative.getEmail(), representative.getName(),
+                mosque.getName());
     }
 
     @PostMapping("/{id}/reject")
     @Transactional
     public void reject(@PathVariable Long id) {
-        findPending(id).setStatus(MosqueStatus.REJECTED);
+        Mosque mosque = findPending(id);
+        mosque.setStatus(MosqueStatus.REJECTED);
+        User representative = mosque.getRepresentative();
+        email.sendMosqueRejected(representative.getEmail(), representative.getName(),
+                mosque.getName());
     }
 
     private Mosque findPending(Long id) {

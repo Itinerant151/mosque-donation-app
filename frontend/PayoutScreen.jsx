@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
 import PasswordInput from './PasswordInput';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 const money = (n) => `₦${Number(n).toLocaleString()}`;
@@ -213,7 +214,7 @@ export default function PayoutScreen({ token, onBack }) {
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={shared.heading}>Withdrawals</Text>
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
 
       {summary ? (
         <>

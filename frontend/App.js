@@ -26,6 +26,7 @@ import SplashScreen from './SplashScreen';
 import SpotlightTour from './SpotlightTour';
 import CommitteeScreen from './CommitteeScreen';
 import MembersScreen from './MembersScreen';
+import ReportScreen from './ReportScreen';
 import StartScreen from './StartScreen';
 import { applyTheme, colors } from './theme';
 import { buildTourSteps } from './tourSteps';
@@ -99,7 +100,7 @@ function tabForPage(page) {
   if (page === 'chat') return 'messages';
   if (page === 'mosquePage') return 'campaigns';
   if (page === 'zakatRequests') return 'zakat';
-  if (page === 'members' || page === 'committee') return 'start';
+  if (page === 'members' || page === 'committee' || page === 'report') return 'start';
   return page;
 }
 
@@ -349,6 +350,9 @@ export default function App() {
         />
       );
     }
+    if (page === 'report') {
+      return <ReportScreen token={session?.token} onBack={goBack} />;
+    }
     if (page === 'members') {
       return <MembersScreen token={session?.token} onBack={goBack} registerBack={registerBack} />;
     }
@@ -464,6 +468,7 @@ export default function App() {
           onMyDonations={() => go('myDonations')}
           onMembers={() => go('members')}
           onCommittee={() => go('committee')}
+          onReport={() => go('report')}
           onSignUp={() => go('signup')}
           onLogin={() => go('login')}
           onLogout={handleLogout}

@@ -47,7 +47,7 @@ spec:
             # "log" = no emails; password reset codes are printed in the backend log (demo)
             # "brevo" = real emails through Brevo
             - name: EMAIL_MODE
-              value: "log"
+              value: "brevo"
             - name: PAYOUT_MODE
               value: simulate
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED

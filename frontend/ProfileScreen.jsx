@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 const ROLE_NAMES = {
@@ -154,7 +155,7 @@ export default function ProfileScreen({ token, onProfileChanged }) {
   return (
     <View style={[shared.screen, styles.top]}>
       <Text style={shared.heading}>My profile</Text>
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
       {profile ? (
         <ScrollView keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
