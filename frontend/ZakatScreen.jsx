@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 const NISAB_GRAMS = 85; // gold
@@ -201,7 +202,7 @@ export default function ZakatScreen({
           </Text>
           <TextInput style={shared.input} placeholder="Search for a mosque"
             placeholderTextColor={colors.placeholder} value={search} onChangeText={setSearch} />
-          {mosquesMessage ? <Text style={shared.message}>{mosquesMessage}</Text> : null}
+          <Status text={mosquesMessage} />
           {matches.slice(0, 20).map((m) => (
             <Pressable key={m.id} onPress={() => setMosqueId(m.id)}
               style={[styles.row, mosqueId === m.id && styles.rowOn]}>

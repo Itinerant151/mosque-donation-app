@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 // Today shows the time; earlier days show the date
@@ -113,7 +114,7 @@ export default function MessagesScreen({ token, user, onOpenChat, registerBack }
         <Text style={shared.heading}>Choose a mosque</Text>
         <TextInput style={shared.input} value={search} onChangeText={setSearch}
           placeholder="Search by name or city" placeholderTextColor={colors.placeholder} />
-        {status ? <Text style={shared.message}>{status}</Text> : null}
+        <Status text={status} />
         <ScrollView keyboardShouldPersistTaps="handled">
           {filtered.map((mosque) => (
             <Pressable key={mosque.id} style={styles.row} onPress={() => chooseMosque(mosque)}>
@@ -135,8 +136,8 @@ export default function MessagesScreen({ token, user, onOpenChat, registerBack }
     <View style={[shared.screen, styles.top]}>
       <Text style={shared.heading}>Messages</Text>
       {isDonor ? <GoldButton label="New message" onPress={startPicking} /> : null}
-      {status ? <Text style={shared.message}>{status}</Text> : null}
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={status} />
+      <Status text={message} />
       <ScrollView>
         {items.map((item) => (
           <Pressable key={item.id} style={styles.row} onPress={() => onOpenChat(item.id, item.name)}>

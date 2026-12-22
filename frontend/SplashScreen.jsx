@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
-import {
-  ActivityIndicator, Animated, Image, ImageBackground, StyleSheet, Text, View,
-} from 'react-native';
-import { colors } from './theme';
+import { Animated, Image, ImageBackground, StyleSheet, Text, View } from 'react-native';
+import Loading from './Loading';
 
 const SHOW_FOR = 2500; // how long the splash stays, in milliseconds
+
+// The splash screen always sits on the same dark painting, so its colours are fixed and do not
+// follow the light or dark theme
+const GOLD = '#F2D27E';
+const NAME = '#FFF1C9'; // a warm white that stands out from the golden painting
 
 export default function SplashScreen({ onFinish }) {
   const fade = useRef(new Animated.Value(0)).current;
@@ -30,9 +33,14 @@ export default function SplashScreen({ onFinish }) {
       <Animated.View style={{ opacity: fade, transform: [{ scale }], alignItems: 'center' }}>
         <Image source={require('./assets/sadaqah.png')} style={styles.logo}
           resizeMode="contain" />
-        <Text style={[styles.name, { color: colors.gold }]}>SadaqahHub</Text>
+        {/* The dark plate behind the name keeps it readable on any part of the painting */}
+        <View style={styles.plate}>
+          <Text style={styles.name}>SadaqahHub</Text>
+        </View>
       </Animated.View>
-      <ActivityIndicator style={styles.spinner} color={colors.gold} />
+      <View style={styles.spinner}>
+        <Loading label="" color={GOLD} textColor={NAME} />
+      </View>
     </ImageBackground>
   );
 }
@@ -51,9 +59,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
   logo: { width: 260, height: 160 },
-  name: {
-    fontFamily: 'serif', fontSize: 28, marginTop: 12, letterSpacing: 1,
-    textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 8,
+  plate: {
+    marginTop: 12, paddingHorizontal: 22, paddingVertical: 8, borderRadius: 14,
+    backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  spinner: { position: 'absolute', bottom: 70 },
+  name: {
+    fontFamily: 'serif', fontSize: 30, letterSpacing: 1, color: NAME,
+    textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 10, textShadowOffset: { width: 0, height: 2 },
+  },
+  spinner: { position: 'absolute', bottom: 40 },
 });

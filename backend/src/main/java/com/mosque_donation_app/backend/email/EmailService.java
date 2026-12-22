@@ -1,10 +1,16 @@
 package com.mosque_donation_app.backend.email;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.text.NumberFormat;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -50,6 +56,69 @@ public class EmailService {
                 + "<p>It works for 15 minutes. If you did not ask for it, you can ignore this "
                 + "email. Your password has not changed.</p>";
         send(to, "Your SadaqahHub password reset code", html);
+    }
+
+    // Sent once, when an online payment (Sadaqah or Zakat) is confirmed
+    public void sendReceipt(String to, String name, BigDecimal amount, String purpose,
+                            String mosque, String reference, Instant date) {
+        if ("log".equalsIgnoreCase(mode)) {
+            log.info("DEMO: receipt email for donation {} not sent (EMAIL_MODE=log)", reference);
+            return;
+        }
+        String when = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale.UK)
+                .withZone(ZoneId.of("Africa/Lagos"))
+                .format(date);
+        String html = "<p>Assalamu alaykum " + escapeHtml(name) + ",</p>"
+                + "<p>JazakAllahu Khayran. Your donation has been received.</p>"
+                + "<p><b>Amount:</b> \u20A6" + NumberFormat.getNumberInstance(Locale.UK).format(amount)
+                + "<br><b>For:</b> " + escapeHtml(purpose)
+                + "<br><b>Mosque:</b> " + escapeHtml(mosque)
+                + "<br><b>Date:</b> " + when
+                + "<br><b>Reference:</b> " + escapeHtml(reference) + "</p>"
+                + "<p>SadaqahHub</p>";
+        send(to, "Your SadaqahHub donation receipt", html);
+    }
+
+    public void sendZakatRequest(String to, String name, String donor, BigDecimal amount) {
+        notice(to, name, "New Zakat request", escapeHtml(donor) + " has asked to give Zakat of "
+                + naira(amount) + ". Open the Zakat page in SadaqahHub to approve or decline it.");
+    }
+
+    public void sendZakatApproved(String to, String name, String mosque, BigDecimal amount) {
+        notice(to, name, "Your Zakat request was approved", escapeHtml(mosque)
+                + " approved your Zakat request of " + naira(amount)
+                + ". You can now pay it from the Zakat page in SadaqahHub.");
+    }
+
+    public void sendZakatDeclined(String to, String name, String mosque, BigDecimal amount,
+                                  String reason) {
+        notice(to, name, "Your Zakat request was declined", escapeHtml(mosque)
+                + " declined your Zakat request of " + naira(amount) + ".<br><b>Reason:</b> "
+                + escapeHtml(reason));
+    }
+
+    public void sendMosqueApproved(String to, String name, String mosque) {
+        notice(to, name, "Your mosque has been approved", escapeHtml(mosque)
+                + " has been approved on SadaqahHub. Log in to create your first campaign.");
+    }
+
+    public void sendMosqueRejected(String to, String name, String mosque) {
+        notice(to, name, "Your mosque registration was not approved", "The registration of "
+                + escapeHtml(mosque) + " on SadaqahHub was not approved.");
+    }
+
+    // A short message with a greeting; "body" must already be safe HTML
+    private void notice(String to, String name, String subject, String body) {
+        if ("log".equalsIgnoreCase(mode)) {
+            log.info("DEMO: email '{}' not sent (EMAIL_MODE=log)", subject);
+            return;
+        }
+        send(to, subject, "<p>Assalamu alaykum " + escapeHtml(name) + ",</p><p>" + body
+                + "</p><p>SadaqahHub</p>");
+    }
+
+    private static String naira(BigDecimal amount) {
+        return "\u20A6" + NumberFormat.getNumberInstance(Locale.UK).format(amount);
     }
 
     private void send(String to, String subject, String html) {

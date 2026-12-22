@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 function formatDate(value) {
@@ -135,7 +136,7 @@ export default function MembersScreen({ token, onBack, registerBack }) {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={shared.heading}>Members</Text>
       {notice ? <Text style={[shared.message, styles.strong]}>{notice}</Text> : null}
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
 
       <Text style={styles.section}>DEPARTMENTS</Text>
       {departments.length === 0 && !message ? (

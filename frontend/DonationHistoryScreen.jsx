@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { API_URL } from './config';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 const money = (n) => `₦${Number(n).toLocaleString()}`;
@@ -31,7 +32,7 @@ export default function DonationHistoryScreen({ token, onOpenReceipt }) {
       {items.length ? (
         <Text style={styles.total}>Total given: {money(total)}</Text>
       ) : null}
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
 
       {items.map((item) => (
         <View key={item.id} style={styles.card}>

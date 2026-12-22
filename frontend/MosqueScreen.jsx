@@ -4,6 +4,7 @@ import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { CampaignCard } from './CampaignsScreen';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import { Status } from './Loading';
 import { colors, shared } from './theme';
 
 const money = (n) => `₦${Number(n).toLocaleString()}`;
@@ -135,7 +136,7 @@ export default function MosqueScreen({ token, user, id, name, onLogin, onOpenCha
           <Text style={styles.badgeText}>Approved by SadaqahHub</Text>
         </View>
       ) : null}
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
       {notice ? <Text style={[shared.message, styles.strong]}>{notice}</Text> : null}
 
       {page && token && user?.role === 'DONOR' ? (

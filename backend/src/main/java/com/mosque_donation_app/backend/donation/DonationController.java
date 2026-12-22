@@ -2,6 +2,7 @@ package com.mosque_donation_app.backend.donation;
 
 import com.mosque_donation_app.backend.campaign.Campaign;
 import com.mosque_donation_app.backend.campaign.CampaignRepository;
+import com.mosque_donation_app.backend.email.EmailService;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
@@ -27,13 +28,16 @@ public class DonationController {
     private final CampaignRepository campaigns;
     private final MosqueAccess access;
     private final PaystackClient paystack;
+    private final EmailService email;
 
     public DonationController(DonationRepository donations, CampaignRepository campaigns,
-                              MosqueAccess access, PaystackClient paystack) {
+                              MosqueAccess access, PaystackClient paystack,
+                              EmailService email) {
         this.donations = donations;
         this.campaigns = campaigns;
         this.access = access;
         this.paystack = paystack;
+        this.email = email;
     }
 
     // anonymous is optional: leaving it out means the donor's name is shown
@@ -245,9 +249,18 @@ public class DonationController {
                 && result.amount() == toKobo(donation.getAmount())) {
             donation.setStatus(Donation.Status.SUCCESS);
             donations.save(donation);
+            sendReceipt(donation);
         } else if ("failed".equals(result.status())) {
             donation.setStatus(Donation.Status.FAILED);
             donations.save(donation);
+        }
+    }
+
+    private void sendReceipt(Donation d) {
+        User donor = d.getDonor();
+        if (donor != null) {
+            email.sendReceipt(donor.getEmail(), donor.getName(), d.getAmount(), title(d),
+                    mosqueName(d), d.getReference(), d.getCreatedAt());
         }
     }
 

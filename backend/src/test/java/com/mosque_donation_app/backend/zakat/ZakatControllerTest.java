@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.mosque_donation_app.backend.donation.Donation;
 import com.mosque_donation_app.backend.donation.DonationRepository;
 import com.mosque_donation_app.backend.donation.PaystackClient;
+import com.mosque_donation_app.backend.email.EmailService;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.mosque.MosqueRepository;
@@ -40,7 +41,8 @@ class ZakatControllerTest {
     private final DonationRepository donations = mock(DonationRepository.class);
     private final PaystackClient paystack = mock(PaystackClient.class);
     private final ZakatController controller =
-            new ZakatController(requests, mosques, access, donations, paystack);
+            new ZakatController(requests, mosques, access, donations, paystack,
+                    mock(EmailService.class));
 
     private final User ali = user(1L, "Ali", Role.DONOR);
     private final User sodiq = user(2L, "Sodiq", Role.DONOR);

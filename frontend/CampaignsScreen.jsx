@@ -8,6 +8,7 @@ import {
 import { WebView } from 'react-native-webview';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
+import Loading, { Status } from './Loading';
 import { colors, shared } from './theme';
 
 // Updates show the date only
@@ -205,8 +206,7 @@ export function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat, o
     if (waiting) {
       return (
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color={colors.gold} />
-          <Text style={shared.message}>Loading...</Text>
+          <Loading label="Please wait..." />
           <Text style={styles.hint}>Waiting for your payment to be confirmed.</Text>
           <Pressable onPress={() => setWaiting(false)}>
             <Text style={styles.cancel}>Go back</Text>
@@ -365,7 +365,7 @@ export default function CampaignsScreen({ token, user, onLogin, onOpenChat, onOp
     <View style={[shared.screen, styles.top]}>
       <Text style={shared.heading}>Campaigns</Text>
       {notice ? <Text style={[shared.message, styles.status]}>{notice}</Text> : null}
-      {message ? <Text style={shared.message}>{message}</Text> : null}
+      <Status text={message} />
 
       {campaigns.length > 0 ? (
         <>
