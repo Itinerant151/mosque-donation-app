@@ -17,8 +17,9 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
 }
 
-export function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat, onOpenMosque }) {
-  const [amount, setAmount] = useState('');
+export function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat, onOpenMosque,
+  initialAmount }) {
+  const [amount, setAmount] = useState(initialAmount || '');
   const [anonymous, setAnonymous] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState('');
   const [webUrl, setWebUrl] = useState(''); // the payment page shown inside the app

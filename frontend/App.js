@@ -11,6 +11,7 @@ import ChangePasswordScreen from './ChangePasswordScreen';
 import ChatScreen from './ChatScreen';
 import { API_URL } from './config';
 import DonationHistoryScreen from './DonationHistoryScreen';
+import EventsScreen from './EventsScreen';
 import LoginScreen from './LoginScreen';
 import MessagesScreen from './MessagesScreen';
 import MosqueCampaignsScreen from './MosqueCampaignsScreen';
@@ -27,6 +28,10 @@ import SpotlightTour from './SpotlightTour';
 import CommitteeScreen from './CommitteeScreen';
 import MembersScreen from './MembersScreen';
 import ReportScreen from './ReportScreen';
+import { ConfirmHost } from './confirm';
+import MySchedulesScreen from './MySchedulesScreen';
+import RemindersScreen from './RemindersScreen';
+import { applyReminders, onReminderTap } from './reminders';
 import StartScreen from './StartScreen';
 import { applyTheme, colors } from './theme';
 import { buildTourSteps } from './tourSteps';
@@ -90,24 +95,27 @@ function tabsFor(user) {
     const zakatRequests = { key: 'zakat', label: 'Zakat', icon: 'hand-coin-outline' };
     return [home, { ...campaigns, key: 'myCampaigns' }, zakatRequests, messages, profile, settings];
   }
-  if (user.role === 'DONOR') return [home, campaigns, messages, profile, settings];
+  if (user.role === 'DONOR') {
+    const schedule = { key: 'reminders', label: 'Schedule', icon: 'calendar-clock-outline' };
+    return [home, campaigns, schedule, messages, profile, settings];
+  }
   return [home, profile, settings];
 }
 
 // Pages that belong under a button of the panel light up that button
 function tabForPage(page) {
-  if (page === 'changePassword' || page === 'about') return 'settings';
+  if (page === 'changePassword' || page === 'about' || page === 'schedules') return 'settings';
   if (page === 'chat') return 'messages';
   if (page === 'mosquePage') return 'campaigns';
   if (page === 'zakatRequests') return 'zakat';
-  if (page === 'members' || page === 'committee' || page === 'report') return 'start';
+  if (page === 'members' || page === 'committee' || page === 'report' || page === 'events') return 'start';
   return page;
 }
 
 // Pages where the bottom panel would only get in the way
 const NO_PANEL = ['splash', 'welcome', 'login', 'signup', 'mosque', 'chat'];
 
-export default function App() {
+function AppContent() {
   const [page, setPage] = useState('splash');
   const [session, setSession] = useState(null);
   const [mode, setMode] = useState('dark');
@@ -180,6 +188,16 @@ export default function App() {
       if (saved) applyMode(saved.mode);
     });
   }, []);
+
+  // Schedules this account's reminders after login, and removes them after logout
+  useEffect(() => {
+    applyReminders(session?.user).catch(() => {});
+  }, [session?.token]);
+
+  // Tapping a reminder opens the Reminders page, where the donor taps Pay now
+  useEffect(() => onReminderTap(() => {
+    if (session) setPage('schedules');
+  }), [session]);
 
   // The bottom panel gives way to the keyboard
   useEffect(() => {
@@ -353,6 +371,15 @@ export default function App() {
     if (page === 'report') {
       return <ReportScreen token={session?.token} onBack={goBack} />;
     }
+    if (page === 'events') return <EventsScreen token={session?.token} />;
+    if (page === 'schedules') {
+      return (
+        <MySchedulesScreen token={session?.token} user={session?.user} onOpenChat={openChat} />
+      );
+    }
+    if (page === 'reminders') {
+      return <RemindersScreen token={session?.token} user={session?.user} onOpenChat={openChat} />;
+    }
     if (page === 'members') {
       return <MembersScreen token={session?.token} onBack={goBack} registerBack={registerBack} />;
     }
@@ -443,6 +470,7 @@ export default function App() {
             setTour(true);
           }}
           onAbout={() => go('about')}
+          onSchedules={() => go('schedules')}
         />
       );
     }
@@ -469,6 +497,8 @@ export default function App() {
           onMembers={() => go('members')}
           onCommittee={() => go('committee')}
           onReport={() => go('report')}
+          onEvents={() => go('events')}
+          onReminders={() => go('reminders')}
           onSignUp={() => go('signup')}
           onLogin={() => go('login')}
           onLogout={handleLogout}
@@ -583,3 +613,12 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: 'bold' },
 });
+
+export default function App() {
+  return (
+    <>
+      <AppContent />
+      <ConfirmHost />
+    </>
+  );
+}
