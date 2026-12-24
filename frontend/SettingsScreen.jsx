@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, shared } from './theme';
 
 export default function SettingsScreen({
-  user, mode, onToggleMode, onChangePassword, onGuide, onAbout, onSchedules,
+  user, mode, onToggleMode, onChangePassword, onGuide, onAbout, onSchedules, onLogout,
 }) {
   const styles = makeStyles();
   const dark = mode === 'dark';
@@ -20,6 +20,7 @@ export default function SettingsScreen({
     ] : []),
     { icon: 'compass-outline', label: 'How to use SadaqahHub', onPress: onGuide },
     { icon: 'information-outline', label: 'About', onPress: onAbout },
+    ...(user ? [{ icon: 'logout', label: 'Log out', onPress: onLogout }] : []),
   ];
 
   return (
