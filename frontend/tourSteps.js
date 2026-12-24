@@ -4,9 +4,6 @@
 // What each button of the bottom bar says in the tour. Some depend on who is using the app.
 function tabText(key, user) {
   const isMosque = user?.role === 'MOSQUE_ADMIN';
-  const ticks = 'Ticks under your messages show whether each one was sent, delivered or read. '
-    + 'Tap your own message to edit or delete it within 15 minutes. A red number on this button '
-    + 'means messages are waiting.';
   switch (key) {
     case 'start':
       return ['Home', 'Takes you back to the home page from anywhere in the app.'];
@@ -25,16 +22,15 @@ function tabText(key, user) {
         'Plan weekly or monthly donations, and set Jumu\'ah and Eid reminders. You pay only '
         + 'when you choose to.'];
     case 'messages':
-      return ['Messages', `${isMosque ? 'Read and reply to donors.'
-        : 'Write to a mosque and read its replies.'} ${ticks}`];
+      return ['Messages', `${isMosque ? 'Reply to donors.' : 'Chat with a mosque.'} Tap your own `
+        + 'message to edit or delete it.'];
     case 'profile':
       return ['Profile', isMosque
         ? 'See your account and your mosque\'s details, and change your name or email.'
         : 'See your details and a summary of your giving, and change your name or email.'];
     case 'settings':
       return ['Settings',
-        'Switch between dark and light mode, see or cancel your schedules and reminders, change '
-        + 'your password, read About, or replay this tour.'];
+        'Change the theme or your password, see your schedules, replay this tour or log out.'];
     default:
       return [key, ''];
   }
@@ -44,6 +40,7 @@ export function buildTourSteps({ user, spots, tabs, tabRef, backRef, panelRef })
   const isMosque = user?.role === 'MOSQUE_ADMIN';
   // inset: 14 skips the gap GoldButton keeps above itself
   const button = (ref, title, text) => ({ ref, title, text, inset: 14 });
+  const tile = (ref, title, text) => ({ ref, title, text });
   const steps = [];
 
   // 1. The buttons on the home page
@@ -56,24 +53,24 @@ export function buildTourSteps({ user, spots, tabs, tabRef, backRef, panelRef })
     );
   } else if (isMosque) {
     steps.push(
-      button(spots.newCampaign, 'New campaign',
+      tile(spots.newCampaign, 'New campaign',
         'Post a project for your mosque so donors can support it.'),
-      button(spots.payouts, 'Bank account',
+      tile(spots.payouts, 'Bank account',
         'Add the account for online donations. Once SadaqahHub confirms it, Paystack pays gifts '
         + 'straight into it.'),
-      button(spots.report, 'Monthly report',
+      tile(spots.report, 'Monthly report',
         'See what your mosque received each month, and share it as a PDF or text.'),
-      button(spots.events, 'Events',
+      tile(spots.events, 'Events',
         'Add Jumu\'ah, lectures, classes and Eid prayers, and edit or cancel them.'),
-      button(spots.members, 'Members', 'See the people who have joined your mosque.'),
-      button(spots.committee, 'Committee', 'Manage your mosque\'s committee login.'),
-      button(spots.reminders, 'Reminders', 'Set your Jumu\'ah and Eid reminders.'),
+      tile(spots.members, 'Members', 'See the people who have joined your mosque.'),
+      tile(spots.committee, 'Committee', 'Manage your mosque\'s committee login.'),
+      tile(spots.reminders, 'Reminders', 'Set your Jumu\'ah and Eid reminders.'),
     );
   } else {
     steps.push(
-      button(spots.zakat, 'Zakat calculator',
+      tile(spots.zakat, 'Zakat calculator',
         'Work out the Zakat you may owe, then ask a mosque to receive it.'),
-      button(spots.myDonations, 'My donations',
+      tile(spots.myDonations, 'My donations',
         'See everything you have given, and open a receipt for any donation.'),
     );
   }

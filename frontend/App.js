@@ -463,6 +463,7 @@ function AppContent() {
       return (
         <SettingsScreen
           user={session?.user}
+          onLogout={handleLogout}
           mode={mode}
           onToggleMode={toggleMode}
           onChangePassword={() => go('changePassword')}
@@ -502,7 +503,6 @@ function AppContent() {
           onReminders={() => go('reminders')}
           onSignUp={() => go('signup')}
           onLogin={() => go('login')}
-          onLogout={handleLogout}
           onRegisterMosque={() => go('mosque')}
         />
       );
