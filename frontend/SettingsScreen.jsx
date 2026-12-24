@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, shared } from './theme';
 
 export default function SettingsScreen({
-  user, mode, onToggleMode, onChangePassword, onGuide, onAbout,
+  user, mode, onToggleMode, onChangePassword, onGuide, onAbout, onSchedules,
 }) {
   const styles = makeStyles();
   const dark = mode === 'dark';
@@ -14,7 +14,10 @@ export default function SettingsScreen({
       label: dark ? 'Switch to light mode' : 'Switch to dark mode',
       onPress: onToggleMode,
     },
-    ...(user ? [{ icon: 'lock-reset', label: 'Change password', onPress: onChangePassword }] : []),
+    ...(user ? [
+      { icon: 'calendar-check', label: 'My schedules and reminders', onPress: onSchedules },
+      { icon: 'lock-reset', label: 'Change password', onPress: onChangePassword },
+    ] : []),
     { icon: 'compass-outline', label: 'How to use SadaqahHub', onPress: onGuide },
     { icon: 'information-outline', label: 'About', onPress: onAbout },
   ];

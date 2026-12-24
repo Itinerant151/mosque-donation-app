@@ -23,6 +23,10 @@ public class Message {
 
     private Instant createdAt = Instant.now();
 
+    // Empty until the writer changes or removes the message
+    private Instant editedAt;
+    private Instant deletedAt;
+
     protected Message() {
     }
 
@@ -31,6 +35,20 @@ public class Message {
         this.fromDonor = fromDonor;
         this.body = body;
     }
+
+    public void edit(String body) {
+        this.body = body;
+        this.editedAt = Instant.now();
+    }
+
+    // The words are wiped; the row stays so the other side sees that something was removed
+    public void delete() {
+        this.body = "";
+        this.deletedAt = Instant.now();
+    }
+
+    public boolean isEdited() { return editedAt != null; }
+    public boolean isDeleted() { return deletedAt != null; }
 
     public Long getId() { return id; }
     public Conversation getConversation() { return conversation; }

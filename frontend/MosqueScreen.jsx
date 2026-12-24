@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CampaignCard } from './CampaignsScreen';
 import { API_URL } from './config';
+import confirm from './confirm';
 import GoldButton from './GoldButton';
 import { Status } from './Loading';
 import { colors, shared } from './theme';
@@ -21,11 +22,16 @@ export default function MosqueScreen({ token, user, id, name, onLogin, onOpenCha
   const [page, setPage] = useState(null);
   const [message, setMessage] = useState('Loading...');
   const [notice, setNotice] = useState('');
+  const [events, setEvents] = useState([]);
   const [membership, setMembership] = useState(null);
   const loaded = useRef(false);
   const styles = makeStyles();
 
   function load() {
+    fetch(`${API_URL}/api/mosques/${id}/events`)
+      .then((response) => (response.ok ? response.json() : []))
+      .then(setEvents)
+      .catch(() => {});
     fetch(`${API_URL}/api/mosques/${id}/public`)
       .then((response) => {
         if (!response.ok) throw new Error();
@@ -150,7 +156,8 @@ export default function MosqueScreen({ token, user, id, name, onLogin, onOpenCha
               You are a member of this mosque
               {membership.department ? ` (${membership.department})` : ''}.
             </Text>
-            <Pressable onPress={leave}>
+            <Pressable onPress={() => confirm('Leave mosque',
+              'Do you want to leave this mosque?', leave)}>
               <Text style={styles.link}>Leave this mosque</Text>
             </Pressable>
           </>
@@ -161,6 +168,19 @@ export default function MosqueScreen({ token, user, id, name, onLogin, onOpenCha
 
       {page ? (
         <>
+          <Text style={styles.section}>UPCOMING EVENTS</Text>
+          {events.length === 0 ? <Text style={styles.empty}>No upcoming events.</Text> : null}
+          {events.map((e) => (
+            <View key={e.id} style={styles.card}>
+              <Text style={styles.title}>{e.title}{e.cancelled ? ' (cancelled)' : ''}</Text>
+              <Text style={styles.small}>
+                {e.type} · {new Date(e.startsAt).toLocaleString()}{e.weekly ? ' · weekly' : ''}
+              </Text>
+              {e.venue ? <Text style={styles.text}>{e.venue}</Text> : null}
+              {e.notes ? <Text style={styles.text}>{e.notes}</Text> : null}
+            </View>
+          ))}
+
           <Text style={styles.section}>ACTIVE CAMPAIGNS</Text>
           {page.active.length === 0 ? (
             <Text style={styles.empty}>No open campaigns right now.</Text>

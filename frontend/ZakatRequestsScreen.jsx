@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { API_URL } from './config';
+import confirm from './confirm';
 import GoldButton from './GoldButton';
 import Loading, { Status } from './Loading';
 import { colors, shared } from './theme';
@@ -297,6 +298,10 @@ function DonorRequests({ token, onBack }) {
         setNotice('Please log in again.');
         return;
       }
+      if (response.status === 423) {
+        setNotice('This mosque cannot receive online payments yet. Its bank account is waiting to be confirmed.');
+        return;
+      }
       if (response.status === 409) {
         setNotice('This request cannot be paid right now.');
         load();
@@ -371,7 +376,9 @@ function DonorRequests({ token, onBack }) {
           <GoldButton label="Pay now" onPress={() => pay(item.id)} />
         ) : null}
         {item.status === 'PENDING' ? (
-          <Pressable onPress={() => cancel(item.id)}>
+          <Pressable onPress={() => confirm('Cancel request',
+            `Cancel your Zakat request of ${money(item.amount)} to ${item.mosque}?`,
+            () => cancel(item.id))}>
             <Text style={styles.link}>Cancel this request</Text>
           </Pressable>
         ) : null}

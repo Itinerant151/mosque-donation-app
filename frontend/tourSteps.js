@@ -4,34 +4,37 @@
 // What each button of the bottom bar says in the tour. Some depend on who is using the app.
 function tabText(key, user) {
   const isMosque = user?.role === 'MOSQUE_ADMIN';
+  const ticks = 'Ticks under your messages show whether each one was sent, delivered or read. '
+    + 'Tap your own message to edit or delete it within 15 minutes. A red number on this button '
+    + 'means messages are waiting.';
   switch (key) {
     case 'start':
       return ['Home', 'Takes you back to the home page from anywhere in the app.'];
     case 'campaigns':
       return ['Campaigns',
         'See projects from approved mosques and how much each has raised. This is where you '
-        + 'donate, and where you can message the mosque behind a campaign.'];
+        + 'donate, message the mosque, or open its page to see its events and join it.'];
     case 'myCampaigns':
       return ['Campaigns',
         'See how each of your campaigns is doing, record donations received in person, and '
         + 'close a campaign early.'];
     case 'zakat':
       return ['Zakat', 'Enter your savings and the price of gold to see the Zakat you may owe.'];
+    case 'reminders':
+      return ['Schedule',
+        'Plan weekly or monthly donations, and set Jumu\'ah and Eid reminders. You pay only '
+        + 'when you choose to.'];
     case 'messages':
-      return ['Messages', isMosque
-        ? 'Read and reply to donors. Ticks under your messages show whether each one was sent, '
-          + 'delivered or read. A red number on this button means messages are waiting.'
-        : 'Write to a mosque and read its replies. Ticks under your messages show whether each '
-          + 'one was sent, delivered or read. A red number on this button means messages are '
-          + 'waiting.'];
+      return ['Messages', `${isMosque ? 'Read and reply to donors.'
+        : 'Write to a mosque and read its replies.'} ${ticks}`];
     case 'profile':
       return ['Profile', isMosque
         ? 'See your account and your mosque\'s details, and change your name or email.'
         : 'See your details and a summary of your giving, and change your name or email.'];
     case 'settings':
       return ['Settings',
-        'Switch between dark and light mode, change your password, read About, or replay this '
-        + 'tour. Your choices are saved to your account.'];
+        'Switch between dark and light mode, see or cancel your schedules and reminders, change '
+        + 'your password, read About, or replay this tour.'];
     default:
       return [key, ''];
   }
@@ -55,13 +58,21 @@ export function buildTourSteps({ user, spots, tabs, tabRef, backRef, panelRef })
     steps.push(
       button(spots.newCampaign, 'New campaign',
         'Post a project for your mosque so donors can support it.'),
-      button(spots.payouts, 'Withdrawals',
-        'See the money donated online to your mosque and withdraw it to your bank account.'),
+      button(spots.payouts, 'Bank account',
+        'Add the account for online donations. Once SadaqahHub confirms it, Paystack pays gifts '
+        + 'straight into it.'),
+      button(spots.report, 'Monthly report',
+        'See what your mosque received each month, and share it as a PDF or text.'),
+      button(spots.events, 'Events',
+        'Add Jumu\'ah, lectures, classes and Eid prayers, and edit or cancel them.'),
+      button(spots.members, 'Members', 'See the people who have joined your mosque.'),
+      button(spots.committee, 'Committee', 'Manage your mosque\'s committee login.'),
+      button(spots.reminders, 'Reminders', 'Set your Jumu\'ah and Eid reminders.'),
     );
   } else {
     steps.push(
       button(spots.zakat, 'Zakat calculator',
-        'Enter your savings and the price of gold to see the Zakat you may owe.'),
+        'Work out the Zakat you may owe, then ask a mosque to receive it.'),
       button(spots.myDonations, 'My donations',
         'See everything you have given, and open a receipt for any donation.'),
     );

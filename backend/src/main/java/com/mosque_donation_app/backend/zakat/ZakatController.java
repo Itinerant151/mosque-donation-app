@@ -8,6 +8,8 @@ import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.mosque.MosqueRepository;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
+import com.mosque_donation_app.backend.payout.BankAccount;
+import com.mosque_donation_app.backend.payout.BankAccountRepository;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
 import java.math.BigDecimal;
@@ -41,16 +43,19 @@ public class ZakatController {
     private final DonationRepository donations;
     private final PaystackClient paystack;
     private final EmailService email;
+    private final BankAccountRepository accounts;
 
     public ZakatController(ZakatRequestRepository requests, MosqueRepository mosques,
                            MosqueAccess access, DonationRepository donations,
-                           PaystackClient paystack, EmailService email) {
+                           PaystackClient paystack, EmailService email,
+                           BankAccountRepository accounts) {
         this.requests = requests;
         this.mosques = mosques;
         this.access = access;
         this.donations = donations;
         this.paystack = paystack;
         this.email = email;
+        this.accounts = accounts;
     }
 
     record NewRequest(Long mosqueId, BigDecimal wealth, BigDecimal nisab, BigDecimal zakatDue,
@@ -163,6 +168,7 @@ public class ZakatController {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
 
+        String subaccount = subaccountOf(zakat.getMosque());
         String reference = "SH-" + UUID.randomUUID();
         Donation donation = donations.save(Donation.zakat(
                 reference, zakat.getAmount(), user, zakat.getMosque(), body.returnUrl()));
@@ -176,7 +182,7 @@ public class ZakatController {
                 .toUriString();
         try {
             String paymentUrl = paystack.initialize(
-                    user.getEmail(), toKobo(zakat.getAmount()), reference, callbackUrl);
+                    user.getEmail(), toKobo(zakat.getAmount()), reference, callbackUrl, subaccount);
             return new Started(reference, paymentUrl);
         } catch (RuntimeException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
@@ -228,6 +234,14 @@ public class ZakatController {
     }
 
     // ---- helpers ----
+
+    // Online money needs a confirmed account to go to (423 when there is none)
+    private String subaccountOf(Mosque mosque) {
+        return accounts.findByMosque(mosque)
+                .filter(BankAccount::isVerified)
+                .map(BankAccount::getSubaccountCode)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.LOCKED));
+    }
 
     private static void requireDonor(User user) {
         if (user.getRole() != Role.DONOR) {

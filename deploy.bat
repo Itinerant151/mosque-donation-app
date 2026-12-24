@@ -1,6 +1,6 @@
 @echo off
 rem deploy.bat - rebuilds the backend, restarts it in Kubernetes and opens the tunnel.
-rem Run it after you change anything in the backend folder.
+rem Run it after you change anything in the backend folder or in k8s\backend.yaml.
 
 rem Work from the folder this file is in (the project root), so the paths below always work
 cd /d "%~dp0"
@@ -12,7 +12,9 @@ if errorlevel 1 goto failed
 echo [2/5] Closing any old tunnel, which also frees port 8081...
 taskkill /IM kubectl.exe /F >NUL 2>&1
 
-echo [3/5] Replacing the running backend with one made from the new image...
+echo [3/5] Applying the settings and replacing the running backend...
+kubectl apply -f k8s\backend.yaml
+if errorlevel 1 goto failed
 kubectl rollout restart deployment backend
 if errorlevel 1 goto failed
 rem This waits until the new pod is ready and the old pod is gone

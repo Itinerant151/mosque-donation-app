@@ -17,8 +17,9 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
 }
 
-export function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat, onOpenMosque }) {
-  const [amount, setAmount] = useState('');
+export function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat, onOpenMosque,
+  initialAmount }) {
+  const [amount, setAmount] = useState(initialAmount || '');
   const [anonymous, setAnonymous] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState('');
   const [webUrl, setWebUrl] = useState(''); // the payment page shown inside the app
@@ -96,6 +97,10 @@ export function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat, o
       }
       if (response.status === 403) {
         setMessage('Only donor accounts can donate.');
+        return;
+      }
+      if (response.status === 423) {
+        setMessage('This mosque cannot receive online donations yet. Its bank account is waiting to be confirmed.');
         return;
       }
       if (response.status === 409) {

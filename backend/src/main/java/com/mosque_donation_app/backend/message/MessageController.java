@@ -7,6 +7,7 @@ import com.mosque_donation_app.backend.mosque.MosqueRepository;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -23,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class MessageController {
 
     private static final int MAX_LENGTH = 1000;
+    private static final Duration CHANGE_WINDOW = Duration.ofMinutes(15);
 
     private final ConversationRepository conversations;
     private final MessageRepository messages;
@@ -51,7 +53,8 @@ public class MessageController {
     }
 
     // status is SENT, DELIVERED or READ for your own messages, and null for the other side's
-    record MessageItem(Long id, boolean mine, String body, Instant date, String status) {
+    record MessageItem(Long id, boolean mine, String body, Instant date, String status,
+                       boolean edited, boolean deleted, boolean canChange) {
     }
 
     record ConversationView(Long id, String name, List<MessageItem> messages) {
@@ -118,7 +121,9 @@ public class MessageController {
                 .findByConversationOrderByCreatedAtAscIdAsc(conversation).stream()
                 .map(m -> new MessageItem(m.getId(), m.isFromDonor() == donor, m.getBody(),
                         m.getCreatedAt(),
-                        m.isFromDonor() == donor ? statusOf(m, conversation, donor) : null))
+                        m.isFromDonor() == donor ? statusOf(m, conversation, donor) : null,
+                        m.isEdited(), m.isDeleted(),
+                        m.isFromDonor() == donor && changeable(m)))
                 .toList();
         return new ConversationView(conversation.getId(), otherName(conversation, donor), items);
     }
@@ -138,7 +143,46 @@ public class MessageController {
         conversation.markRead(donor, message.getCreatedAt());
         conversations.save(conversation);
         return new MessageItem(message.getId(), true, message.getBody(), message.getCreatedAt(),
-                "SENT");
+                "SENT", false, false, true);
+    }
+
+    @PutMapping("/conversations/{id}/messages/{messageId}")
+    public void edit(@PathVariable Long id, @PathVariable Long messageId,
+                     @RequestBody SendRequest request, @AuthenticationPrincipal User user) {
+        Message message = ownRecent(id, messageId, user);
+        String body = request.body() == null ? "" : request.body().trim();
+        if (body.isEmpty() || body.length() > MAX_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        message.edit(body);
+        messages.save(message);
+    }
+
+    @DeleteMapping("/conversations/{id}/messages/{messageId}")
+    public void delete(@PathVariable Long id, @PathVariable Long messageId,
+                       @AuthenticationPrincipal User user) {
+        Message message = ownRecent(id, messageId, user);
+        message.delete();
+        messages.save(message);
+    }
+
+    // A message this side wrote, in its own conversation, that can still be changed (409 if not)
+    private Message ownRecent(Long id, Long messageId, User user) {
+        boolean donor = asDonor(user);
+        Conversation conversation = mine(id, user, donor);
+        Message message = messages.findById(messageId)
+                .filter(m -> m.getConversation().getId().equals(conversation.getId())
+                        && m.isFromDonor() == donor)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!changeable(message)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        return message;
+    }
+
+    private static boolean changeable(Message message) {
+        return !message.isDeleted()
+                && message.getCreatedAt().isAfter(Instant.now().minus(CHANGE_WINDOW));
     }
 
     // How many messages are waiting to be read, for the badge on the Messages button
@@ -195,7 +239,8 @@ public class MessageController {
                 .orElse(null);
         boolean lastMine = last != null && last.isFromDonor() == donor;
         return new ConversationItem(conversation.getId(), otherName(conversation, donor),
-                last == null ? null : preview(last.getBody()),
+                last == null ? null
+                        : last.isDeleted() ? "Message deleted" : preview(last.getBody()),
                 last == null ? null : last.getCreatedAt(),
                 unreadIn(conversation, donor),
                 lastMine, lastMine ? statusOf(last, conversation, donor) : null);

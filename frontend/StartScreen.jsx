@@ -16,6 +16,7 @@ function Spot({ spotRef, children }) {
 // their refs to the tour through spotRefs.
 export default function StartScreen({
   user, spotRefs, onZakat, onNewCampaign, onPayouts, onMyDonations, onMembers, onCommittee, onReport,
+  onEvents, onReminders,
   onSignUp, onLogin, onLogout, onRegisterMosque,
 }) {
   const isMosque = user?.role === 'MOSQUE_ADMIN';
@@ -35,15 +36,18 @@ export default function StartScreen({
                   <GoldButton label="New campaign" onPress={onNewCampaign} />
                 </Spot>
                 <Spot spotRef={spotRefs.payouts}>
-                  <GoldButton label="Withdrawals" onPress={onPayouts} />
+                  <GoldButton label="Bank account" onPress={onPayouts} />
                 </Spot>
-                <Spot spotRef={null}>
+                <Spot spotRef={spotRefs.report}>
                   <GoldButton label="Monthly report" onPress={onReport} />
                 </Spot>
-                <Spot spotRef={null}>
+                <Spot spotRef={spotRefs.events}>
+                  <GoldButton label="Events" onPress={onEvents} />
+                </Spot>
+                <Spot spotRef={spotRefs.members}>
                   <GoldButton label="Members" onPress={onMembers} />
                 </Spot>
-                <Spot spotRef={null}>
+                <Spot spotRef={spotRefs.committee}>
                   <GoldButton label="Committee" onPress={onCommittee} />
                 </Spot>
               </>
@@ -57,6 +61,11 @@ export default function StartScreen({
                 </Spot>
               </>
             )}
+            {isMosque ? (
+              <Spot spotRef={spotRefs.reminders}>
+                <GoldButton label="Reminders" onPress={onReminders} />
+              </Spot>
+            ) : null}
             <GoldButton label="Log out" onPress={onLogout} />
           </>
         ) : (

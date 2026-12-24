@@ -32,6 +32,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/campaigns",
                                 "/api/campaigns/*/updates", "/api/mosques/*/public",
+                                "/api/mosques/*/events",
                                 "/api/donations/callback").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login",
                                 "/api/auth/forgot-password", "/api/auth/reset-password",
