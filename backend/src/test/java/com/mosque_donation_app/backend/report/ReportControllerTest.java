@@ -2,7 +2,6 @@ package com.mosque_donation_app.backend.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -12,7 +11,6 @@ import com.mosque_donation_app.backend.donation.DonationRepository;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
-import com.mosque_donation_app.backend.payout.WithdrawalFigures;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
 import com.mosque_donation_app.backend.zakat.ZakatRequest;
@@ -35,9 +33,8 @@ class ReportControllerTest {
     private final MosqueAccess access = mock(MosqueAccess.class);
     private final DonationRepository donations = mock(DonationRepository.class);
     private final ZakatRequestRepository zakatRequests = mock(ZakatRequestRepository.class);
-    private final WithdrawalFigures withdrawals = mock(WithdrawalFigures.class);
     private final ReportController controller =
-            new ReportController(access, donations, zakatRequests, withdrawals, "Africa/Lagos");
+            new ReportController(access, donations, zakatRequests, "Africa/Lagos");
 
     private final User imam = user(10L, "Imam Yusuf", Role.MOSQUE_ADMIN);
     private final User ali = user(1L, "Ali", Role.DONOR);
@@ -116,10 +113,6 @@ class ReportControllerTest {
                 paid("10000", ali, roof, at(2026, 10, 20)),
                 paid("800", ali, roof, at(2026, 12, 2))));
 
-        when(withdrawals.between(any(Mosque.class), any(Instant.class), any(Instant.class)))
-                .thenReturn(new WithdrawalFigures.Period(new BigDecimal("20000"), 1,
-                        new BigDecimal("5000"), new BigDecimal("3000")));
-
         ZakatRequest waiting = dated(request(), at(2026, 11, 3));
         ZakatRequest approved = dated(request(), at(2026, 11, 4));
         approved.approve(imam);
@@ -166,19 +159,6 @@ class ReportControllerTest {
 
         assertEquals(1, voided.count());
         assertMoney("1500", voided.amount());
-    }
-
-    @Test
-    void theOnlineBalanceRunsFromOpeningToClosing() {
-        ReportController.Balance balance = november().balance();
-
-        // 10000 earned before November, 3000 of it already withdrawn
-        assertMoney("7000", balance.opening());
-        assertMoney("72500", balance.received());
-        assertMoney("20000", balance.withdrawn());
-        assertEquals(1, balance.withdrawalCount());
-        assertMoney("5000", balance.pending());
-        assertMoney("54500", balance.closing());
     }
 
     @Test

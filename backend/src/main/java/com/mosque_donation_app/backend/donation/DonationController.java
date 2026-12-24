@@ -6,6 +6,8 @@ import com.mosque_donation_app.backend.email.EmailService;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
+import com.mosque_donation_app.backend.payout.BankAccount;
+import com.mosque_donation_app.backend.payout.BankAccountRepository;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
 import java.math.BigDecimal;
@@ -29,15 +31,17 @@ public class DonationController {
     private final MosqueAccess access;
     private final PaystackClient paystack;
     private final EmailService email;
+    private final BankAccountRepository accounts;
 
     public DonationController(DonationRepository donations, CampaignRepository campaigns,
                               MosqueAccess access, PaystackClient paystack,
-                              EmailService email) {
+                              EmailService email, BankAccountRepository accounts) {
         this.donations = donations;
         this.campaigns = campaigns;
         this.access = access;
         this.paystack = paystack;
         this.email = email;
+        this.accounts = accounts;
     }
 
     // anonymous is optional: leaving it out means the donor's name is shown
@@ -99,6 +103,7 @@ public class DonationController {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
 
+        String subaccount = subaccountOf(campaign.getMosque());
         boolean anonymous = Boolean.TRUE.equals(request.anonymous());
         String reference = "SH-" + UUID.randomUUID();
         donations.save(new Donation(reference, amount, user, campaign, request.returnUrl(),
@@ -110,7 +115,7 @@ public class DonationController {
                 .toUriString();
 
         String paymentUrl = paystack.initialize(
-                user.getEmail(), toKobo(amount), reference, callbackUrl);
+                user.getEmail(), toKobo(amount), reference, callbackUrl, subaccount);
         return new StartedDonation(reference, paymentUrl);
     }
 
@@ -262,6 +267,14 @@ public class DonationController {
             email.sendReceipt(donor.getEmail(), donor.getName(), d.getAmount(), title(d),
                     mosqueName(d), d.getReference(), d.getCreatedAt());
         }
+    }
+
+    // Online money needs a confirmed account to go to (423 when there is none)
+    private String subaccountOf(Mosque mosque) {
+        return accounts.findByMosque(mosque)
+                .filter(BankAccount::isVerified)
+                .map(BankAccount::getSubaccountCode)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.LOCKED));
     }
 
     private static ReceivedItem toReceived(Donation d) {

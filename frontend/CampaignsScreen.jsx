@@ -99,6 +99,10 @@ export function CampaignCard({ item, token, user, onLogin, onPaid, onOpenChat, o
         setMessage('Only donor accounts can donate.');
         return;
       }
+      if (response.status === 423) {
+        setMessage('This mosque cannot receive online donations yet. Its bank account is waiting to be confirmed.');
+        return;
+      }
       if (response.status === 409) {
         setMessage('This campaign has just reached its target.');
         return;

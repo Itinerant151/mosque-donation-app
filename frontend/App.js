@@ -155,7 +155,8 @@ function AppContent() {
   const spotRefs = useRef({
     zakat: { current: null }, newCampaign: { current: null }, payouts: { current: null },
     myDonations: { current: null }, login: { current: null }, signUp: { current: null },
-    mosque: { current: null },
+    mosque: { current: null }, report: { current: null }, events: { current: null },
+    members: { current: null }, committee: { current: null }, reminders: { current: null },
   }).current;
   const backRef = useRef(null);
   const panelRef = useRef(null);

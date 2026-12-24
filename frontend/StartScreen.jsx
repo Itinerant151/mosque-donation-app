@@ -36,18 +36,18 @@ export default function StartScreen({
                   <GoldButton label="New campaign" onPress={onNewCampaign} />
                 </Spot>
                 <Spot spotRef={spotRefs.payouts}>
-                  <GoldButton label="Withdrawals" onPress={onPayouts} />
+                  <GoldButton label="Bank account" onPress={onPayouts} />
                 </Spot>
-                <Spot spotRef={null}>
+                <Spot spotRef={spotRefs.report}>
                   <GoldButton label="Monthly report" onPress={onReport} />
                 </Spot>
-                <Spot spotRef={null}>
+                <Spot spotRef={spotRefs.events}>
                   <GoldButton label="Events" onPress={onEvents} />
                 </Spot>
-                <Spot spotRef={null}>
+                <Spot spotRef={spotRefs.members}>
                   <GoldButton label="Members" onPress={onMembers} />
                 </Spot>
-                <Spot spotRef={null}>
+                <Spot spotRef={spotRefs.committee}>
                   <GoldButton label="Committee" onPress={onCommittee} />
                 </Spot>
               </>
@@ -61,7 +61,11 @@ export default function StartScreen({
                 </Spot>
               </>
             )}
-            {isMosque ? <GoldButton label="Reminders" onPress={onReminders} /> : null}
+            {isMosque ? (
+              <Spot spotRef={spotRefs.reminders}>
+                <GoldButton label="Reminders" onPress={onReminders} />
+              </Spot>
+            ) : null}
             <GoldButton label="Log out" onPress={onLogout} />
           </>
         ) : (

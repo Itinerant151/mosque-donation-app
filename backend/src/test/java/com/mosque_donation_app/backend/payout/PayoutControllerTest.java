@@ -8,13 +8,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mosque_donation_app.backend.donation.DonationRepository;
 import com.mosque_donation_app.backend.donation.PaystackClient;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueRepository;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
-import java.math.BigDecimal;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -27,11 +27,10 @@ class PayoutControllerTest {
     private final PaystackClient paystack = mock(PaystackClient.class);
     private final MosqueRepository mosques = mock(MosqueRepository.class);
     private final BankAccountRepository accounts = mock(BankAccountRepository.class);
-    private final WithdrawalRepository withdrawals = mock(WithdrawalRepository.class);
-    private final WithdrawalService service = mock(WithdrawalService.class);
+    private final DonationRepository donations = mock(DonationRepository.class);
     private final PasswordEncoder encoder = new BCryptPasswordEncoder();
     private final PayoutController controller = new PayoutController(
-            paystack, mosques, accounts, withdrawals, service, encoder, "simulate");
+            paystack, mosques, accounts, donations, encoder);
 
     private final User rep = new User("Musa", "musa@gmail.com",
             encoder.encode("Secret123"), Role.MOSQUE_ADMIN);
@@ -50,17 +49,6 @@ class PayoutControllerTest {
 
     private static int statusOf(Executable call) {
         return assertThrows(ResponseStatusException.class, call).getStatusCode().value();
-    }
-
-    @Test
-    void cannotWithdrawUntilTheAdminHasConfirmedTheAccount() {
-        savedAccount();
-
-        int status = statusOf(() -> controller.withdraw(
-                new PayoutController.WithdrawRequest(BigDecimal.valueOf(500), "Secret123"), rep));
-
-        assertEquals(423, status);
-        verify(service, never()).reserve(any(), any(), any());
     }
 
     @Test

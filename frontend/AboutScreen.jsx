@@ -4,8 +4,8 @@ import { colors, shared } from './theme';
 
 const SECTIONS = [
   {
-    title: 'What it is for',
-    text: 'SadaqahHub connects donors with approved mosques. Give Sadaqah to a mosque project, or work out your Zakat, wherever in the world you are.',
+    title: 'What it is for?',
+    text: 'SadaqahHub connects donors with mosques. Give Sadaqah to a mosque project or Zakat to a mosque, and keep a clear record of it.',
   },
   {
     title: 'How it works',
@@ -13,15 +13,23 @@ const SECTIONS = [
   },
   {
     title: 'Giving',
-    text: 'Donations are paid through Paystack. You choose the amount, pay on Paystack\'s page and return to the app.',
+    text: 'You pay through Paystack, which settles your gift into the mosque\'s confirmed bank account, less Paystack\'s fee. SadaqahHub keeps the record and sends you a receipt.',
+  },
+  {
+    title: 'Zakat',
+    text: 'The calculator is a guide based on the nisab and a rate of 2.5%. Send your request to a mosque, and pay once it is approved. Please ask a knowledgeable scholar about your own situation.',
+  },
+  {
+    title: 'For mosques',
+    text: 'Record cash gifts, answer Zakat requests, manage members and committee access, publish events and share a monthly report.',
+  },
+  {
+    title: 'Events and reminders',
+    text: 'See upcoming events on each mosque\'s page. Set Jumu\'ah and Eid reminders and plan donations; you pay only when you choose to. Eid dates are calculated, so check your local moon sighting.',
   },
   {
     title: 'Messages',
-    text: 'Donors can message a mosque directly with a question about a campaign. Each of your messages shows whether it was sent, delivered or read, and the mosque replies from the Messages tab.',
-  },
-  {
-    title: 'Zakat calculator',
-    text: 'The calculator is a guide based on the nisab and a rate of 2.5%. Please ask a knowledgeable scholar about your own situation.',
+    text: 'Donors can message a mosque with a question. Messages show whether they were sent, delivered or read, and can be edited or deleted within 15 minutes.',
   },
 ];
 
