@@ -24,9 +24,9 @@ class ValidationTest {
     }
 
     @Test
-    void acceptsPasswordsWithLettersAndDigits() {
-        assertTrue(Validation.password("abcdefg1"));
-        assertTrue(Validation.password("Secret123"));
+    void acceptsPasswordsWithLettersDigitsAndSymbols() {
+        assertTrue(Validation.password("abcdef1!"));
+        assertTrue(Validation.password("Secret@123"));
     }
 
     @Test
@@ -35,7 +35,9 @@ class ValidationTest {
         assertFalse(Validation.password("abc12"));          // too short
         assertFalse(Validation.password("abcdefgh"));       // no digit
         assertFalse(Validation.password("12345678"));       // no letter
-        assertFalse(Validation.password("a1" + "x".repeat(71))); // longer than 72
+        assertFalse(Validation.password("Secret123"));      // no symbol
+        assertFalse(Validation.password("Secret 123"));     // a space is not a symbol
+        assertFalse(Validation.password("a1!" + "x".repeat(70))); // longer than 72
     }
 
     @Test
