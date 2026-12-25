@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "frontend",
-    "slug": "frontend",
+    "name": "SadaqahHub",
+    "slug": "sadaqahhub",
     "scheme": "sadaqahhub",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,10 +11,10 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.sadaqahhub.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0E0E0E",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
@@ -26,7 +26,21 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-sharing",
-      "@react-native-community/datetimepicker"
-    ]
+      "@react-native-community/datetimepicker",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/sadaqah.png",
+          "imageWidth": 170,
+          "resizeMode": "contain",
+          "backgroundColor": "#0E0E0E"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "1dda8ed1-d41e-4f3b-913b-e37a108d4618"
+      }
+    }
   }
 }

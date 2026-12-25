@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import confirm from './confirm';
 import { colors, shared } from './theme';
 
 export default function SettingsScreen({
@@ -8,6 +9,10 @@ export default function SettingsScreen({
   const styles = makeStyles();
   const dark = mode === 'dark';
 
+  function askLogout() {
+    confirm('Log out', 'Are you sure you want to log out?', onLogout);
+  }
+
   const rows = [
     ...(user ? [
       { icon: 'calendar-check', label: 'My schedules and reminders', onPress: onSchedules },
@@ -15,7 +20,7 @@ export default function SettingsScreen({
     ] : []),
     { icon: 'compass-outline', label: 'How to use SadaqahHub', onPress: onGuide },
     { icon: 'information-outline', label: 'About', onPress: onAbout },
-    ...(user ? [{ icon: 'logout', label: 'Log out', onPress: onLogout }] : []),
+    ...(user ? [{ icon: 'logout', label: 'Log out', onPress: askLogout }] : []),
   ];
 
   return (
