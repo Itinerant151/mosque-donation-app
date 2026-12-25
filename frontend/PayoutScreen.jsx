@@ -44,9 +44,9 @@ export default function PayoutScreen({ token, onBack }) {
   useEffect(() => {
     if (!editing || banks.length) return;
     call('banks')
-      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+      .then((r) => { if (!r.ok) throw new Error(`error ${r.status}`); return r.json(); })
       .then(setBanks)
-      .catch(() => setNote('Could not load the list of banks.'));
+      .catch((e) => setNote(`Could not load the list of banks. (${e.message})`));
   }, [editing]);
 
   async function checkAccount() {

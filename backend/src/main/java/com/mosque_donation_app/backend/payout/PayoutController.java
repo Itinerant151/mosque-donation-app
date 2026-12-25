@@ -11,8 +11,13 @@ import com.mosque_donation_app.backend.user.User;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,11 +29,17 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/payouts")
 public class PayoutController {
 
+    private static final Logger log = LoggerFactory.getLogger(PayoutController.class);
+
     private final PaystackClient paystack;
     private final MosqueRepository mosques;
     private final BankAccountRepository accounts;
     private final DonationRepository donations;
     private final PasswordEncoder encoder;
+
+    // Only read to tell a test key from a live one
+    @Value("${paystack.secret-key:}")
+    private String secretKey;
 
     // The bank list rarely changes, so it is kept for a few hours instead of asked for every time
     private volatile List<BankItem> bankCache = List.of();
@@ -69,7 +80,7 @@ public class PayoutController {
     @GetMapping("/banks")
     public List<BankItem> listBanks(@AuthenticationPrincipal User user) {
         approvedMosque(user);
-        return banks();
+        return withTestBank(banks());
     }
 
     // Shows the account holder's name so the mosque can confirm it before saving
@@ -92,23 +103,19 @@ public class PayoutController {
         validateAccount(request.accountNumber(), request.bankCode());
         checkPassword(user, request.password());
 
-        BankItem bank = banks().stream()
+        BankItem bank = withTestBank(banks()).stream()
                 .filter(b -> b.code().equals(request.bankCode()))
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
         // The name comes from Paystack again here, never from the app
         PaystackClient.ResolvedAccount resolved = resolve(request.accountNumber(), request.bankCode());
-        String recipientCode;
-        try {
-            recipientCode = paystack.createRecipient(
-                    resolved.account_name(), request.accountNumber(), request.bankCode());
-        } catch (RuntimeException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
-        }
+        // A new reference for every save, so the admin cannot confirm details that changed
+        // after their page loaded
+        String reference = UUID.randomUUID().toString();
         BankAccount account = accounts.findByMosque(mosque).orElseGet(() -> new BankAccount(mosque));
         // set() also marks the account as not confirmed, so the admin checks the new details
         account.set(bank.name(), bank.code(), request.accountNumber(), resolved.account_name(),
-                recipientCode);
+                reference);
         accounts.save(account);
         return toInfo(account);
     }
@@ -135,11 +142,25 @@ public class PayoutController {
                     .toList();
             bankCacheTime = Instant.now();
         } catch (RuntimeException e) {
+            log.error("Could not load the list of banks from Paystack", e);
             if (bankCache.isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
             }
         }
         return bankCache;
+    }
+
+    // With a test key, offers Paystack's test bank (001), which does not use up the daily
+    // limit on real account checks. It never appears with a live key.
+    private List<BankItem> withTestBank(List<BankItem> list) {
+        if (secretKey == null || !secretKey.startsWith("sk_test_")
+                || list.stream().anyMatch(b -> b.code().equals("001"))) {
+            return list;
+        }
+        List<BankItem> all = new ArrayList<>();
+        all.add(new BankItem("Test Bank", "001"));
+        all.addAll(list);
+        return all;
     }
 
     private void validateAccount(String accountNumber, String bankCode) {
@@ -159,6 +180,7 @@ public class PayoutController {
         } catch (ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {
+            log.error("Paystack could not check the bank account", e);
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
         }
     }
