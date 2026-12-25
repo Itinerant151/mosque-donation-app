@@ -87,8 +87,10 @@ public class PayoutController {
     @PostMapping("/account/check")
     public AccountName checkAccount(@RequestBody AccountCheck request,
                                     @AuthenticationPrincipal User user) {
-        approvedMosque(user);
+        Mosque mosque = approvedMosque(user);
         validateAccount(request.accountNumber(), request.bankCode());
+        // Checked before asking Paystack, so a refused account does not use up a lookup
+        refuseIfTaken(mosque, request.accountNumber(), request.bankCode());
         return new AccountName(resolve(request.accountNumber(), request.bankCode()).account_name());
     }
 
@@ -102,6 +104,7 @@ public class PayoutController {
         }
         validateAccount(request.accountNumber(), request.bankCode());
         checkPassword(user, request.password());
+        refuseIfTaken(mosque, request.accountNumber(), request.bankCode());
 
         BankItem bank = withTestBank(banks()).stream()
                 .filter(b -> b.code().equals(request.bankCode()))
@@ -182,6 +185,17 @@ public class PayoutController {
         } catch (RuntimeException e) {
             log.error("Paystack could not check the bank account", e);
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+    }
+
+    // One bank account can belong to only one mosque (409 when another already has it)
+    private void refuseIfTaken(Mosque mosque, String accountNumber, String bankCode) {
+        boolean taken = accounts.findAll().stream()
+                .anyMatch(a -> accountNumber.equals(a.getAccountNumber())
+                        && bankCode.equals(a.getBankCode())
+                        && !a.getMosque().getId().equals(mosque.getId()));
+        if (taken) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
     }
 

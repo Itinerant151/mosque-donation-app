@@ -69,7 +69,8 @@ public class DonationController {
     // A donor's own proof of a gift. It shows the donor's real name even when the gift was
     // anonymous, because only that donor can ask for it; the mosque still sees "Anonymous".
     record Receipt(String reference, String donorName, String donorEmail, BigDecimal amount,
-                   Instant date, String campaign, String mosque, boolean anonymous) {
+                   Instant date, String campaign, String mosque, boolean anonymous,
+                   String paidToBank, String paidToName, String paidToNumber) {
     }
 
     // What a mosque sees about a gift: never the donor's email
@@ -187,7 +188,8 @@ public class DonationController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return new Receipt(donation.getReference(), user.getName(), user.getEmail(),
                 donation.getAmount(), donation.getCreatedAt(), title(donation),
-                mosqueName(donation), donation.isAnonymous());
+                mosqueName(donation), donation.isAnonymous(), donation.getPaidToBank(),
+                donation.getPaidToName(), donation.getPaidToNumber());
     }
 
     // Gifts to the logged-in mosque, including its offline entries, voided ones and Zakat
@@ -253,12 +255,19 @@ public class DonationController {
         if ("success".equals(result.status()) && "NGN".equals(result.currency())
                 && result.amount() == toKobo(donation.getAmount())) {
             donation.setStatus(Donation.Status.SUCCESS);
+            recordPaidTo(donation);
             donations.save(donation);
             sendReceipt(donation);
         } else if ("failed".equals(result.status())) {
             donation.setStatus(Donation.Status.FAILED);
             donations.save(donation);
         }
+    }
+
+    // Copies the mosque's account details onto the donation, for its receipt
+    private void recordPaidTo(Donation d) {
+        accounts.findByMosque(d.owner()).ifPresent(account -> d.setPaidTo(
+                account.getBankName(), account.getAccountName(), account.maskedNumber()));
     }
 
     private void sendReceipt(Donation d) {

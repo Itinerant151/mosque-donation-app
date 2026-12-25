@@ -57,6 +57,10 @@ export default function PayoutScreen({ token, onBack }) {
     setNote('Please wait...');
     try {
       const response = await call('account/check', { accountNumber, bankCode: bank.code });
+      if (response.status === 409) {
+        setNote('Another mosque already uses this account. Please contact SadaqahHub.');
+        return;
+      }
       if (!response.ok) {
         setNote('Could not find that account. Please check the details.');
         return;
@@ -78,6 +82,10 @@ export default function PayoutScreen({ token, onBack }) {
     try {
       const response = await call('account', { accountNumber, bankCode: bank.code, password });
       if (response.status === 403) { setNote('Wrong password.'); return; }
+      if (response.status === 409) {
+        setNote('Another mosque already uses this account. Please contact SadaqahHub.');
+        return;
+      }
       // 423: the account was confirmed in the meantime, so it is locked
       if (!response.ok && response.status !== 423) { setNote('Could not save the account.'); return; }
       setEditing(false);

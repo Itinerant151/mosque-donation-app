@@ -3,7 +3,9 @@ import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
 import { Status } from './Loading';
+import PasswordInput from './PasswordInput';
 import { colors, shared } from './theme';
+import { checkEmail, checkPassword } from './validation';
 
 // A mosque has two logins: the Imam who registered it and one committee member. Both can do
 // the same things; only the Imam can add or remove the committee member.
@@ -59,6 +61,11 @@ export default function CommitteeScreen({ token, onBack, registerBack }) {
     if (busy) return;
     if (!name.trim() || !email.trim() || !password) {
       setNotice('Enter their name, email and a first password.');
+      return;
+    }
+    const problem = checkEmail(email) || checkPassword(password);
+    if (problem) {
+      setNotice(problem);
       return;
     }
     setBusy(true);
@@ -123,8 +130,8 @@ export default function CommitteeScreen({ token, onBack, registerBack }) {
       {overview ? (
         <>
           <Text style={styles.text}>
-            Your mosque has two logins with the same rights. Every approval, record and
-            withdrawal is saved under the name of the person who made it.
+            Your mosque has two logins with the same rights. Every approval and
+            record is saved under the name of the person who made it.
           </Text>
 
           <Text style={styles.section}>LOGINS</Text>
@@ -166,9 +173,8 @@ export default function CommitteeScreen({ token, onBack, registerBack }) {
               <TextInput style={shared.input} placeholder="Email"
                 placeholderTextColor={colors.placeholder} value={email}
                 onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-              <TextInput style={shared.input} placeholder="First password"
-                placeholderTextColor={colors.placeholder} value={password}
-                onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
+              <PasswordInput placeholder="First password" value={password}
+                onChangeText={setPassword} />
               <GoldButton label="Add committee member" onPress={add} />
               <Text style={styles.small}>
                 They log in with this email and password. Ask them to change the password

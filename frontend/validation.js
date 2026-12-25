@@ -4,8 +4,8 @@ export function checkEmail(email = '') {
 
 export function checkPassword(password = '') {
   const ok = password.length >= 8 && password.length <= 72
-    && /[A-Za-z]/.test(password) && /\d/.test(password);
-  return ok ? '' : 'Password needs 8 or more characters, with a letter and a number.';
+    && /[A-Za-z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9\s]/.test(password);
+  return ok ? '' : 'Password needs 8 or more characters, with a letter, a number and a symbol such as @ or !';
 }
 
 export function checkPhone(phone = '') {
