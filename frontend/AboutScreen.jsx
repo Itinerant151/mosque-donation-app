@@ -4,7 +4,7 @@ import { colors, shared } from './theme';
 
 const SECTIONS = [
   {
-    title: 'What it is for?',
+    title: 'What is it for?',
     text: 'SadaqahHub connects donors with mosques. Give Sadaqah to a mosque project or Zakat to a mosque, and keep a clear record of it.',
   },
   {
@@ -13,7 +13,7 @@ const SECTIONS = [
   },
   {
     title: 'Giving',
-    text: 'You pay through Paystack, which settles your gift into the mosque\'s confirmed bank account, less Paystack\'s fee. SadaqahHub keeps the record and sends you a receipt.',
+    text: 'You pay through Paystack, which settles your gift into the mosque\'s confirmed bank account, less Paystack\'s fee. SadaqahHub keeps the record and sends you a receipt, which you can save as an image. You can also give anonymously.',
   },
   {
     title: 'Zakat',
@@ -21,7 +21,7 @@ const SECTIONS = [
   },
   {
     title: 'For mosques',
-    text: 'Record cash gifts, answer Zakat requests, manage members and committee access, publish events and share a monthly report.',
+    text: 'Add a bank account for online donations, record cash gifts, answer Zakat requests, manage members and committee access, publish events and share a monthly report.',
   },
   {
     title: 'Events and reminders',

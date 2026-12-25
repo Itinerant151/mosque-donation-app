@@ -205,7 +205,8 @@ export default function ChatScreen({ token, id, name }) {
 const makeStyles = () => StyleSheet.create({
   fill: { flex: 1 },
   top: { justifyContent: 'flex-start', paddingTop: 90, paddingBottom: 16 },
-  title: { marginBottom: 8 },
+  // The bottom margin keeps the first message clear of the Back button
+  title: { marginBottom: 52 },
   bubble: {
     maxWidth: '80%', padding: 10, borderRadius: 14, marginBottom: 8,
   },

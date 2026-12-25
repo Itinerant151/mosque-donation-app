@@ -9,11 +9,6 @@ export default function SettingsScreen({
   const dark = mode === 'dark';
 
   const rows = [
-    {
-      icon: dark ? 'white-balance-sunny' : 'weather-night',
-      label: dark ? 'Switch to light mode' : 'Switch to dark mode',
-      onPress: onToggleMode,
-    },
     ...(user ? [
       { icon: 'calendar-check', label: 'My schedules and reminders', onPress: onSchedules },
       { icon: 'lock-reset', label: 'Change password', onPress: onChangePassword },
@@ -33,12 +28,24 @@ export default function SettingsScreen({
           <MaterialCommunityIcons name="chevron-right" size={24} color={colors.placeholder} />
         </Pressable>
       ))}
+      {/* Sun or moon at the top right, level with the Back button. It comes last
+          so that nothing on the page covers it. */}
+      <Pressable style={styles.mode} onPress={onToggleMode} accessibilityRole="button"
+        accessibilityLabel={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
+        <MaterialCommunityIcons name={dark ? 'white-balance-sunny' : 'weather-night'}
+          size={22} color={colors.gold} />
+      </Pressable>
     </View>
   );
 }
 
 const makeStyles = () => StyleSheet.create({
   top: { justifyContent: 'flex-start', paddingTop: 90 },
+  mode: {
+    position: 'absolute', zIndex: 10, elevation: 10, top: 36, right: 16, width: 40, height: 40, borderRadius: 20,
+    borderWidth: 1, borderColor: colors.goldDark, backgroundColor: colors.card,
+    alignItems: 'center', justifyContent: 'center',
+  },
   row: {
     flexDirection: 'row', alignItems: 'center', padding: 16, marginBottom: 12,
     borderWidth: 1, borderColor: colors.goldDark, borderRadius: 12,

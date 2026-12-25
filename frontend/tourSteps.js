@@ -16,7 +16,9 @@ function tabText(key, user) {
         'See how each of your campaigns is doing, record donations received in person, and '
         + 'close a campaign early.'];
     case 'zakat':
-      return ['Zakat', 'Enter your savings and the price of gold to see the Zakat you may owe.'];
+      return ['Zakat', isMosque
+        ? 'See the Zakat requests sent to your mosque, and approve or decline them.'
+        : 'Enter your savings and the price of gold to see the Zakat you may owe.'];
     case 'reminders':
       return ['Schedule',
         'Plan weekly or monthly donations, and set Jumu\'ah and Eid reminders. You pay only '
