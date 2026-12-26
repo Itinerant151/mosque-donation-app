@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { API_URL } from './config';
 import confirm from './confirm';
@@ -138,10 +138,11 @@ export default function ChatScreen({ token, id, name }) {
   const title = thread?.name || name || 'Messages';
 
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <View style={[shared.screen, styles.top]}>
         <Text style={[shared.heading, styles.title]} numberOfLines={1}>{title}</Text>
-        <ScrollView ref={scroller} style={styles.fill}
+        <ScrollView ref={scroller} style={styles.fill} keyboardShouldPersistTaps="handled"
+          onLayout={() => scroller.current?.scrollToEnd({ animated: false })}
           onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
           {thread && messages.length === 0 && !pending ? (
             <Text style={shared.message}>Write the first message below.</Text>

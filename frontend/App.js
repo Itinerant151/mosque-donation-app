@@ -533,7 +533,8 @@ function AppContent() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-      <View style={styles.fill}>
+      {/* A tap on an empty part of any page puts the keyboard away */}
+      <Pressable style={styles.fill} onPress={Keyboard.dismiss} accessible={false}>
         {hasOwnBackground ? renderPage() : (
           <ImageBackground source={require('./assets/background.png')} style={styles.fill}
             resizeMode="cover">
@@ -548,7 +549,7 @@ function AppContent() {
             <MaterialCommunityIcons name="arrow-left" size={22} color={colors.gold} />
           </Pressable>
         ) : null}
-      </View>
+      </Pressable>
       {showPanel ? (
         <View ref={panelRef} collapsable={false} pointerEvents={tour ? 'none' : 'auto'}
           style={[styles.panel, { backgroundColor: colors.card, borderTopColor: colors.goldDark }]}>
