@@ -18,6 +18,8 @@ import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.mosque.MosqueRepository;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
+import com.mosque_donation_app.backend.payout.BankAccount;
+import com.mosque_donation_app.backend.payout.BankAccountRepository;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
 import java.math.BigDecimal;
@@ -40,9 +42,10 @@ class ZakatControllerTest {
     private final MosqueAccess access = mock(MosqueAccess.class);
     private final DonationRepository donations = mock(DonationRepository.class);
     private final PaystackClient paystack = mock(PaystackClient.class);
+    private final BankAccountRepository accounts = mock(BankAccountRepository.class);
     private final ZakatController controller =
             new ZakatController(requests, mosques, access, donations, paystack,
-                    mock(EmailService.class));
+                    mock(EmailService.class), accounts);
 
     private final User ali = user(1L, "Ali", Role.DONOR);
     private final User sodiq = user(2L, "Sodiq", Role.DONOR);
@@ -53,6 +56,11 @@ class ZakatControllerTest {
 
     @BeforeEach
     void setUp() {
+        BankAccount account = new BankAccount(central);
+        account.set("Test Bank", "057", "1000000001", "Central Mosque", "RCP_1");
+        account.setSubaccountCode("ACCT_test");
+        account.verify();
+        when(accounts.findByMosque(central)).thenReturn(Optional.of(account));
         // saving gives back the same object, as the real repository does
         when(requests.save(any(ZakatRequest.class))).thenAnswer(call -> call.getArgument(0));
         when(donations.save(any(Donation.class))).thenAnswer(call -> call.getArgument(0));
@@ -253,7 +261,7 @@ class ZakatControllerTest {
         ZakatRequest zakat = request(ali, central);
         zakat.approve(imam);
         stored(5L, zakat);
-        when(paystack.initialize(anyString(), anyLong(), anyString(), anyString()))
+        when(paystack.initialize(anyString(), anyLong(), anyString(), anyString(), anyString()))
                 .thenReturn("https://pay.example/checkout");
 
         ZakatController.Started started =

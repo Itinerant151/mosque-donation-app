@@ -4,6 +4,7 @@ import { API_URL } from './config';
 import GoldButton from './GoldButton';
 import PasswordInput from './PasswordInput';
 import { colors, shared } from './theme';
+import { checkPassword } from './validation';
 
 // One screen with three views: log in, ask for a code, and use the code to set a new password
 export default function LoginScreen({ onLogin, onBack, registerBack }) {
@@ -12,6 +13,7 @@ export default function LoginScreen({ onLogin, onBack, registerBack }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -80,6 +82,7 @@ export default function LoginScreen({ onLogin, onBack, registerBack }) {
       }
       setCode('');
       setNewPassword('');
+      setConfirmPassword('');
       show('reset', 'If that email has an account, we sent it a 6-digit code. It can take a '
         + 'minute to arrive, and it may be in your spam folder.');
     } catch {
@@ -95,19 +98,25 @@ export default function LoginScreen({ onLogin, onBack, registerBack }) {
       setMessage('Enter the 6-digit code from the email.');
       return;
     }
+    const problem = checkPassword(newPassword)
+      || (newPassword === confirmPassword ? '' : 'The passwords do not match.');
+    if (problem) {
+      setMessage(problem);
+      return;
+    }
     setBusy(true);
     setMessage('Please wait...');
     try {
       const response = await post('/api/auth/reset-password',
         { email, code: code.trim(), newPassword });
       if (!response.ok) {
-        setMessage('The code is wrong or has expired, or the new password is too weak. '
-          + 'Use the same kind of password as when you signed up.');
+        setMessage('The code is wrong or has expired. You can send a new one.');
         return;
       }
       setPassword('');
       setCode('');
       setNewPassword('');
+      setConfirmPassword('');
       show('login', 'Your password was changed. Log in with the new password.');
     } catch {
       setMessage('Cannot reach the server.');
@@ -144,6 +153,8 @@ export default function LoginScreen({ onLogin, onBack, registerBack }) {
           keyboardType="number-pad" maxLength={6} />
         <PasswordInput placeholder="New password" value={newPassword}
           onChangeText={setNewPassword} />
+        <PasswordInput placeholder="Confirm new password" value={confirmPassword}
+          onChangeText={setConfirmPassword} />
         <GoldButton label="Change password" onPress={changePassword} />
         <Text style={shared.message}>{message}</Text>
         <Pressable onPress={() => show('forgot')}>

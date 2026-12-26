@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { API_URL } from './config';
+import confirm from './confirm';
 import { Status } from './Loading';
 import { colors, shared } from './theme';
 
@@ -47,6 +48,8 @@ export default function ChatScreen({ token, id, name }) {
   const [pending, setPending] = useState(null); // the message being sent right now
   const [status, setStatus] = useState('Loading...');
   const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState(null); // the message showing Edit and Delete
+  const [editing, setEditing] = useState(null); // the message being edited
   const scroller = useRef(null);
   const loaded = useRef(false);
   const styles = makeStyles();
@@ -73,9 +76,39 @@ export default function ChatScreen({ token, id, name }) {
     return () => clearInterval(timer);
   }, []);
 
+  async function change(messageId, method, body) {
+    setBusy(true);
+    setStatus('');
+    try {
+      const response = await fetch(
+        `${API_URL}/api/messages/conversations/${id}/messages/${messageId}`, {
+          method,
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: body ? JSON.stringify({ body }) : undefined,
+        });
+      if (response.status === 409) {
+        setStatus('Messages can only be changed within 15 minutes.');
+      } else if (!response.ok) {
+        setStatus('Could not change your message.');
+        return;
+      }
+      setEditing(null);
+      setText('');
+      await load();
+    } catch {
+      setStatus('Cannot reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send() {
     const body = text.trim();
     if (!body || busy) return;
+    if (editing) {
+      await change(editing, 'PUT', body);
+      return;
+    }
     setBusy(true);
     setStatus('');
     setPending(body);
@@ -114,13 +147,32 @@ export default function ChatScreen({ token, id, name }) {
             <Text style={shared.message}>Write the first message below.</Text>
           ) : null}
           {messages.map((m) => (
-            <View key={m.id} style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
-              <Text style={m.mine ? styles.mineText : styles.theirsText}>{m.body}</Text>
+            <Pressable key={m.id} style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}
+              onPress={() => setSelected(m.canChange && selected !== m.id ? m.id : null)}>
+              <Text style={[m.mine ? styles.mineText : styles.theirsText,
+                m.deleted && styles.removed]}>
+                {m.deleted ? 'This message was deleted' : m.body}
+              </Text>
               <View style={styles.meta}>
-                <Text style={m.mine ? styles.mineTime : styles.theirsTime}>{formatWhen(m.date)}</Text>
-                {m.mine ? <StatusMark status={m.status} styles={styles} /> : null}
+                <Text style={m.mine ? styles.mineTime : styles.theirsTime}>{formatWhen(m.date)}{m.edited && !m.deleted ? ' · edited' : ''}
+                </Text>
+                {m.mine && !m.deleted ? <StatusMark status={m.status} styles={styles} /> : null}
               </View>
-            </View>
+              {selected === m.id && m.canChange ? (
+                <View style={styles.meta}>
+                  <Pressable onPress={() => { setEditing(m.id); setText(m.body); setSelected(null); }}>
+                    <Text style={styles.action}>Edit</Text>
+                  </Pressable>
+                  <Pressable onPress={() => {
+                    setSelected(null);
+                    confirm('Delete message', 'Delete this message for both of you?',
+                      () => change(m.id, 'DELETE'));
+                  }}>
+                    <Text style={styles.action}>Delete</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </Pressable>
           ))}
           {pending ? (
             <View style={[styles.bubble, styles.mine]}>
@@ -132,6 +184,11 @@ export default function ChatScreen({ token, id, name }) {
           ) : null}
         </ScrollView>
         <Status text={status} />
+        {editing ? (
+          <Pressable onPress={() => { setEditing(null); setText(''); }}>
+            <Text style={shared.message}>Editing your message. Tap here to stop.</Text>
+          </Pressable>
+        ) : null}
         <View style={styles.composer}>
           <TextInput style={styles.input} value={text} onChangeText={setText}
             placeholder="Write a message" placeholderTextColor={colors.placeholder}
@@ -148,7 +205,8 @@ export default function ChatScreen({ token, id, name }) {
 const makeStyles = () => StyleSheet.create({
   fill: { flex: 1 },
   top: { justifyContent: 'flex-start', paddingTop: 90, paddingBottom: 16 },
-  title: { marginBottom: 8 },
+  // The bottom margin keeps the first message clear of the Back button
+  title: { marginBottom: 52 },
   bubble: {
     maxWidth: '80%', padding: 10, borderRadius: 14, marginBottom: 8,
   },
@@ -157,6 +215,8 @@ const makeStyles = () => StyleSheet.create({
     alignSelf: 'flex-start', backgroundColor: colors.card,
     borderWidth: 1, borderColor: colors.goldDark,
   },
+  removed: { fontStyle: 'italic', opacity: 0.7 },
+  action: { color: '#111111', fontWeight: 'bold', marginLeft: 16, padding: 4 },
   mineText: { color: '#111111', fontSize: 16 },
   theirsText: { color: colors.cream, fontSize: 16 },
   meta: {

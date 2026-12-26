@@ -6,6 +6,8 @@ import com.mosque_donation_app.backend.email.EmailService;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
 import com.mosque_donation_app.backend.mosque.MosqueStatus;
+import com.mosque_donation_app.backend.payout.BankAccount;
+import com.mosque_donation_app.backend.payout.BankAccountRepository;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
 import java.math.BigDecimal;
@@ -29,15 +31,17 @@ public class DonationController {
     private final MosqueAccess access;
     private final PaystackClient paystack;
     private final EmailService email;
+    private final BankAccountRepository accounts;
 
     public DonationController(DonationRepository donations, CampaignRepository campaigns,
                               MosqueAccess access, PaystackClient paystack,
-                              EmailService email) {
+                              EmailService email, BankAccountRepository accounts) {
         this.donations = donations;
         this.campaigns = campaigns;
         this.access = access;
         this.paystack = paystack;
         this.email = email;
+        this.accounts = accounts;
     }
 
     // anonymous is optional: leaving it out means the donor's name is shown
@@ -65,7 +69,8 @@ public class DonationController {
     // A donor's own proof of a gift. It shows the donor's real name even when the gift was
     // anonymous, because only that donor can ask for it; the mosque still sees "Anonymous".
     record Receipt(String reference, String donorName, String donorEmail, BigDecimal amount,
-                   Instant date, String campaign, String mosque, boolean anonymous) {
+                   Instant date, String campaign, String mosque, boolean anonymous,
+                   String paidToBank, String paidToName, String paidToNumber) {
     }
 
     // What a mosque sees about a gift: never the donor's email
@@ -99,6 +104,7 @@ public class DonationController {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
 
+        String subaccount = subaccountOf(campaign.getMosque());
         boolean anonymous = Boolean.TRUE.equals(request.anonymous());
         String reference = "SH-" + UUID.randomUUID();
         donations.save(new Donation(reference, amount, user, campaign, request.returnUrl(),
@@ -110,7 +116,7 @@ public class DonationController {
                 .toUriString();
 
         String paymentUrl = paystack.initialize(
-                user.getEmail(), toKobo(amount), reference, callbackUrl);
+                user.getEmail(), toKobo(amount), reference, callbackUrl, subaccount);
         return new StartedDonation(reference, paymentUrl);
     }
 
@@ -182,7 +188,8 @@ public class DonationController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return new Receipt(donation.getReference(), user.getName(), user.getEmail(),
                 donation.getAmount(), donation.getCreatedAt(), title(donation),
-                mosqueName(donation), donation.isAnonymous());
+                mosqueName(donation), donation.isAnonymous(), donation.getPaidToBank(),
+                donation.getPaidToName(), donation.getPaidToNumber());
     }
 
     // Gifts to the logged-in mosque, including its offline entries, voided ones and Zakat
@@ -248,6 +255,7 @@ public class DonationController {
         if ("success".equals(result.status()) && "NGN".equals(result.currency())
                 && result.amount() == toKobo(donation.getAmount())) {
             donation.setStatus(Donation.Status.SUCCESS);
+            recordPaidTo(donation);
             donations.save(donation);
             sendReceipt(donation);
         } else if ("failed".equals(result.status())) {
@@ -256,12 +264,26 @@ public class DonationController {
         }
     }
 
+    // Copies the mosque's account details onto the donation, for its receipt
+    private void recordPaidTo(Donation d) {
+        accounts.findByMosque(d.owner()).ifPresent(account -> d.setPaidTo(
+                account.getBankName(), account.getAccountName(), account.maskedNumber()));
+    }
+
     private void sendReceipt(Donation d) {
         User donor = d.getDonor();
         if (donor != null) {
             email.sendReceipt(donor.getEmail(), donor.getName(), d.getAmount(), title(d),
                     mosqueName(d), d.getReference(), d.getCreatedAt());
         }
+    }
+
+    // Online money needs a confirmed account to go to (423 when there is none)
+    private String subaccountOf(Mosque mosque) {
+        return accounts.findByMosque(mosque)
+                .filter(BankAccount::isVerified)
+                .map(BankAccount::getSubaccountCode)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.LOCKED));
     }
 
     private static ReceivedItem toReceived(Donation d) {

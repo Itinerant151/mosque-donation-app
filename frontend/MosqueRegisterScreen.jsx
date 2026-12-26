@@ -14,7 +14,7 @@ const FIELDS = [
   ['representativeName', 'Your full name'],
   ['representativeRole', 'Your role (e.g. Imam, Secretary)'],
   ['email', 'Email'],
-  ['password', 'Password (8+ characters, letters and numbers)'],
+  ['password', 'Password (8+, letter, number, symbol)'],
   ['confirmPassword', 'Confirm password'],
   ['phone', 'Your phone number'],
   ['secondContactName', 'Second committee member'],

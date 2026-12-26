@@ -10,28 +10,29 @@ function tabText(key, user) {
     case 'campaigns':
       return ['Campaigns',
         'See projects from approved mosques and how much each has raised. This is where you '
-        + 'donate, and where you can message the mosque behind a campaign.'];
+        + 'donate, message the mosque, or open its page to see its events and join it.'];
     case 'myCampaigns':
       return ['Campaigns',
         'See how each of your campaigns is doing, record donations received in person, and '
         + 'close a campaign early.'];
     case 'zakat':
-      return ['Zakat', 'Enter your savings and the price of gold to see the Zakat you may owe.'];
+      return ['Zakat', isMosque
+        ? 'See the Zakat requests sent to your mosque, and approve or decline them.'
+        : 'Enter your savings and the price of gold to see the Zakat you may owe.'];
+    case 'reminders':
+      return ['Schedule',
+        'Plan weekly or monthly donations, and set Jumu\'ah and Eid reminders. You pay only '
+        + 'when you choose to.'];
     case 'messages':
-      return ['Messages', isMosque
-        ? 'Read and reply to donors. Ticks under your messages show whether each one was sent, '
-          + 'delivered or read. A red number on this button means messages are waiting.'
-        : 'Write to a mosque and read its replies. Ticks under your messages show whether each '
-          + 'one was sent, delivered or read. A red number on this button means messages are '
-          + 'waiting.'];
+      return ['Messages', `${isMosque ? 'Reply to donors.' : 'Chat with a mosque.'} Tap your own `
+        + 'message to edit or delete it.'];
     case 'profile':
       return ['Profile', isMosque
         ? 'See your account and your mosque\'s details, and change your name or email.'
         : 'See your details and a summary of your giving, and change your name or email.'];
     case 'settings':
       return ['Settings',
-        'Switch between dark and light mode, change your password, read About, or replay this '
-        + 'tour. Your choices are saved to your account.'];
+        'Change the theme or your password, see your schedules, replay this tour or log out.'];
     default:
       return [key, ''];
   }
@@ -41,6 +42,7 @@ export function buildTourSteps({ user, spots, tabs, tabRef, backRef, panelRef })
   const isMosque = user?.role === 'MOSQUE_ADMIN';
   // inset: 14 skips the gap GoldButton keeps above itself
   const button = (ref, title, text) => ({ ref, title, text, inset: 14 });
+  const tile = (ref, title, text) => ({ ref, title, text });
   const steps = [];
 
   // 1. The buttons on the home page
@@ -53,16 +55,24 @@ export function buildTourSteps({ user, spots, tabs, tabRef, backRef, panelRef })
     );
   } else if (isMosque) {
     steps.push(
-      button(spots.newCampaign, 'New campaign',
+      tile(spots.newCampaign, 'New campaign',
         'Post a project for your mosque so donors can support it.'),
-      button(spots.payouts, 'Withdrawals',
-        'See the money donated online to your mosque and withdraw it to your bank account.'),
+      tile(spots.payouts, 'Bank account',
+        'Add the account for online donations. Once SadaqahHub confirms it, Paystack pays gifts '
+        + 'straight into it.'),
+      tile(spots.report, 'Monthly report',
+        'See what your mosque received each month, and share it as a PDF or text.'),
+      tile(spots.events, 'Events',
+        'Add Jumu\'ah, lectures, classes and Eid prayers, and edit or cancel them.'),
+      tile(spots.members, 'Members', 'See the people who have joined your mosque.'),
+      tile(spots.committee, 'Committee', 'Manage your mosque\'s committee login.'),
+      tile(spots.reminders, 'Reminders', 'Set your Jumu\'ah and Eid reminders.'),
     );
   } else {
     steps.push(
-      button(spots.zakat, 'Zakat calculator',
-        'Enter your savings and the price of gold to see the Zakat you may owe.'),
-      button(spots.myDonations, 'My donations',
+      tile(spots.zakat, 'Zakat calculator',
+        'Work out the Zakat you may owe, then ask a mosque to receive it.'),
+      tile(spots.myDonations, 'My donations',
         'See everything you have given, and open a receipt for any donation.'),
     );
   }

@@ -4,7 +4,6 @@ import com.mosque_donation_app.backend.donation.Donation;
 import com.mosque_donation_app.backend.donation.DonationRepository;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
-import com.mosque_donation_app.backend.payout.WithdrawalFigures;
 import com.mosque_donation_app.backend.user.User;
 import com.mosque_donation_app.backend.zakat.ZakatRequest;
 import com.mosque_donation_app.backend.zakat.ZakatRequestRepository;
@@ -38,29 +37,20 @@ public class ReportController {
     private final MosqueAccess access;
     private final DonationRepository donations;
     private final ZakatRequestRepository zakatRequests;
-    private final WithdrawalFigures withdrawals;
     private final ZoneId zone;
 
     public ReportController(MosqueAccess access, DonationRepository donations,
-                            ZakatRequestRepository zakatRequests, WithdrawalFigures withdrawals,
+                            ZakatRequestRepository zakatRequests,
                             @Value("${REPORT_ZONE:Africa/Lagos}") String zone) {
         this.access = access;
         this.donations = donations;
         this.zakatRequests = zakatRequests;
-        this.withdrawals = withdrawals;
         this.zone = ZoneId.of(zone.trim());
     }
 
     // total = online + offline = sadaqah + zakat. Zakat only arrives online.
     record Gifts(BigDecimal total, BigDecimal online, BigDecimal offline, BigDecimal sadaqah,
                  BigDecimal zakat, long count, long donors) {
-    }
-
-    // The money that came through Paystack and can be withdrawn. Offline gifts are left out,
-    // because the mosque already holds that cash.
-    // closing = opening + received - withdrawn - pending
-    record Balance(BigDecimal opening, BigDecimal received, BigDecimal withdrawn,
-                   long withdrawalCount, BigDecimal pending, BigDecimal closing) {
     }
 
     record ZakatRequests(long received, long approved, long declined, long waiting) {
@@ -73,7 +63,7 @@ public class ReportController {
                        BigDecimal total) {
     }
 
-    record MonthlyReport(int year, int month, String mosque, Gifts gifts, Balance balance,
+    record MonthlyReport(int year, int month, String mosque, Gifts gifts,
                          ZakatRequests zakatRequests, Voided voided, List<CampaignRow> campaigns) {
     }
 
@@ -115,15 +105,6 @@ public class ReportController {
         List<Donation> voided = inMonth.stream().filter(Donation::isVoided).toList();
         Voided voidedFigures = new Voided(voided.size(), sum(voided, d -> true));
 
-        // What was withdrawable before the month began, and what is left at its end
-        BigDecimal earnedBefore = sum(all, d -> d.getStatus() == Donation.Status.SUCCESS
-                && !d.isOffline() && d.getCreatedAt().isBefore(from));
-        WithdrawalFigures.Period money = withdrawals.between(mosque, from, to);
-        BigDecimal opening = earnedBefore.subtract(money.committedBefore());
-        BigDecimal closing = opening.add(online).subtract(money.sent()).subtract(money.pending());
-        Balance balance = new Balance(opening, online, money.sent(), money.sentCount(),
-                money.pending(), closing);
-
         List<ZakatRequest> asked = zakatRequests.findByMosqueOrderByCreatedAtDesc(mosque).stream()
                 .filter(r -> within(r.getCreatedAt(), from, to))
                 .toList();
@@ -132,7 +113,7 @@ public class ReportController {
                 count(asked, ZakatRequest.Status.DECLINED),
                 count(asked, ZakatRequest.Status.PENDING));
 
-        return new MonthlyReport(year, month, mosque.getName(), gifts, balance, requests,
+        return new MonthlyReport(year, month, mosque.getName(), gifts, requests,
                 voidedFigures, campaignRows(received));
     }
 

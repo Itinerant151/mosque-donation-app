@@ -51,6 +51,12 @@ public class Donation {
     // and is marked FAILED so that it no longer counts toward any total.
     private String voidReason;
 
+    // The bank account the money was paid to, copied when the payment is confirmed, so that an
+    // old receipt stays the same if the mosque changes its account. Null for older donations.
+    private String paidToBank;
+    private String paidToName;
+    private String paidToNumber; // masked: only the last four digits
+
     @ManyToOne
     private User donor;
 
@@ -103,6 +109,12 @@ public class Donation {
 
     public void setStatus(Status status) { this.status = status; }
 
+    public void setPaidTo(String bank, String name, String maskedNumber) {
+        this.paidToBank = bank;
+        this.paidToName = name;
+        this.paidToNumber = maskedNumber;
+    }
+
     public void markVoided(String reason) {
         this.status = Status.FAILED;
         this.voidReason = reason;
@@ -130,6 +142,9 @@ public class Donation {
     public String getDonorName() { return donorName; }
     public String getNote() { return note; }
     public String getVoidReason() { return voidReason; }
+    public String getPaidToBank() { return paidToBank; }
+    public String getPaidToName() { return paidToName; }
+    public String getPaidToNumber() { return paidToNumber; }
     public User getDonor() { return donor; }
     public Campaign getCampaign() { return campaign; }
     public Mosque getMosque() { return mosque; }

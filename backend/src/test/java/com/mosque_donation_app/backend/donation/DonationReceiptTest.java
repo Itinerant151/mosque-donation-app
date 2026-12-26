@@ -12,6 +12,7 @@ import com.mosque_donation_app.backend.campaign.CampaignRepository;
 import com.mosque_donation_app.backend.email.EmailService;
 import com.mosque_donation_app.backend.mosque.Mosque;
 import com.mosque_donation_app.backend.mosque.MosqueAccess;
+import com.mosque_donation_app.backend.payout.BankAccountRepository;
 import com.mosque_donation_app.backend.user.Role;
 import com.mosque_donation_app.backend.user.User;
 import java.math.BigDecimal;
@@ -25,7 +26,8 @@ class DonationReceiptTest {
     private final DonationRepository donations = mock(DonationRepository.class);
     private final DonationController controller = new DonationController(
             donations, mock(CampaignRepository.class), mock(MosqueAccess.class),
-            mock(PaystackClient.class), mock(EmailService.class));
+            mock(PaystackClient.class), mock(EmailService.class),
+            mock(BankAccountRepository.class));
 
     private static User donor(long id, String name, String email) {
         User user = new User(name, email, "hash", Role.DONOR);

@@ -32,6 +32,12 @@ public class PaystackClient {
     record VerifyResponse(VerifyData data) {
     }
 
+    record SubaccountData(String subaccount_code) {
+    }
+
+    record SubaccountResponse(SubaccountData data) {
+    }
+
     // Banks, account names and transfers (used for mosque withdrawals)
     public record Bank(String name, String code, Boolean active) {
     }
@@ -60,12 +66,29 @@ public class PaystackClient {
     record TransferResponse(TransferData data) {
     }
 
-    public String initialize(String email, long kobo, String reference, String callbackUrl) {
+    // Registers a mosque's bank account so Paystack can settle its donations straight to it.
+    // percentage_charge is SadaqahHub's share, which is nothing.
+    public String createSubaccount(String name, String bankCode, String accountNumber) {
+        return client.post()
+                .uri("/subaccount")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("business_name", name, "settlement_bank", bankCode,
+                        "account_number", accountNumber, "percentage_charge", 0))
+                .retrieve()
+                .body(SubaccountResponse.class)
+                .data()
+                .subaccount_code();
+    }
+
+    // The money goes to the mosque's subaccount, which also pays Paystack's fee
+    public String initialize(String email, long kobo, String reference, String callbackUrl,
+                             String subaccount) {
         return client.post()
                 .uri("/transaction/initialize")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", email, "amount", kobo, "currency", "NGN",
-                        "reference", reference, "callback_url", callbackUrl))
+                        "reference", reference, "callback_url", callbackUrl,
+                        "subaccount", subaccount, "bearer", "subaccount"))
                 .retrieve()
                 .body(InitResponse.class)
                 .data()

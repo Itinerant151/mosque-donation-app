@@ -1,6 +1,6 @@
 import * as Sharing from 'expo-sharing';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { API_URL } from './config';
 import GoldButton from './GoldButton';
@@ -47,6 +47,10 @@ export default function ReceiptScreen({ token, id }) {
 
   const amount = receipt ? `₦${Number(receipt.amount).toLocaleString()}` : '';
 
+  // Empty for donations made before the account was recorded
+  const paidTo = receipt?.paidToBank
+    ? `${receipt.paidToName}\n${receipt.paidToBank} · ${receipt.paidToNumber}` : '';
+
   // The receipt as plain text, for sharing by message, email or any other app
   function receiptText() {
     return [
@@ -55,6 +59,7 @@ export default function ReceiptScreen({ token, id }) {
       `Amount: ${amount}`,
       `Mosque: ${receipt.mosque}`,
       `Campaign: ${receipt.campaign}`,
+      ...(paidTo ? [`Paid to: ${paidTo.replace('\n', ', ')}`] : []),
       `Date: ${formatDate(receipt.date)}`,
       `Donor: ${receipt.donorName}`,
       '',
@@ -81,6 +86,15 @@ export default function ReceiptScreen({ token, id }) {
     try {
       setCapturing(true);
       await new Promise((resolve) => setTimeout(resolve, 250)); // let the screen redraw first
+      // A browser has no share sheet for files, so there the picture is downloaded
+      if (Platform.OS === 'web') {
+        const data = await captureRef(paper, { format: 'png', result: 'data-uri' });
+        const link = document.createElement('a');
+        link.href = data;
+        link.download = `receipt-${receipt.reference}.png`;
+        link.click();
+        return;
+      }
       const uri = await captureRef(paper, { format: 'png', quality: 1 });
       if (!(await Sharing.isAvailableAsync())) {
         setStatus('Saving a picture is not available here.');
@@ -91,7 +105,8 @@ export default function ReceiptScreen({ token, id }) {
         UTI: 'public.png',
         dialogTitle: 'Save or share your receipt',
       });
-    } catch {
+    } catch (e) {
+      console.warn('Receipt picture failed', e);
       setStatus('Could not make the picture. Please try again.');
     } finally {
       setCapturing(false);
@@ -113,6 +128,7 @@ export default function ReceiptScreen({ token, id }) {
               <Text style={styles.thanks}>JazakAllahu Khayran</Text>
               <Row styles={styles} label="Mosque" value={receipt.mosque} />
               <Row styles={styles} label="Campaign" value={receipt.campaign} />
+              {paidTo ? <Row styles={styles} label="Paid to" value={paidTo} /> : null}
               <Row styles={styles} label="Date" value={formatDate(receipt.date)} />
               <Row styles={styles} label="Donor" value={receipt.donorName} />
               {capturing ? null : (
