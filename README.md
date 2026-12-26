@@ -1,96 +1,67 @@
-# \# SadaqahHub on Kubernetes
+# SadaqahHub
 
-# 
+A mosque membership and donation app for Android. Donors choose a mosque and give; mosques manage campaigns, members, events and reports.
 
-# Runs on Docker Desktop's Kubernetes. Two apps:
+## Roles
+- **Donor:** gives to campaigns, gets receipts, requests to give Zakat, joins a mosque and sets reminders.
+- **Mosque admin (Imam) and committee member:** separate logins with equal rights on Zakat approvals and offline donations. Only the representative manages the bank account.
+- **General admin:** approves mosques and confirms bank accounts on the web page `/admin.html`.
 
-# 
+## Features
+- Campaigns with updates, search, and early closing
+- Online donations through Paystack split payments (test mode), anonymous giving, offline donation records
+- Receipts (email and image) and monthly financial reports
+- Zakat calculator and approval requests
+- Members, departments, events and services
+- Messaging between donors and mosques
+- Jumu'ah, Eid and giving reminders
+- Sign up, login, forgot password, profile, light and dark mode
 
-# | File | What it holds |
+## Stack
+| Part | Technology |
+|---|---|
+| App | React Native with Expo (JavaScript) |
+| Backend | Spring Boot (Java), Spring Security |
+| Database | PostgreSQL (Neon when hosted) |
+| Payments / email | Paystack / Brevo |
+| Delivery | GitHub Actions, Docker, Kubernetes, Render, EAS |
 
-# |---|---|
+## Run locally
+Create a PostgreSQL database called `mosque_donation`, then set the variables below.
 
-# | `postgres.yaml` | the storage claim (`postgres-data`, 1Gi), the Postgres Deployment with health checks, and its Service |
+| Variable | Purpose |
+|---|---|
+| `DB_PASSWORD` | Database password (required) |
+| `PAYSTACK_SECRET_KEY` | Paystack test key |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` | Email sending |
+| `EMAIL_MODE` | `log` (default) or `brevo` |
 
-# | `backend.yaml` | the backend Deployment with startup, readiness and liveness probes, and the `backend` Service |
+```
+cd backend
+mvnw spring-boot:run
 
-# 
+cd frontend
+npm install
+npx expo start
+```
 
-# The backend answers on port 8081. The probes use Spring Boot Actuator
+The backend listens on port 8081. Set the server address in `frontend/config.js`.
 
-# (`/actuator/health/liveness` and `/actuator/health/readiness`).
+## Tests and CI/CD
+Run backend tests with `mvnw verify` in `backend/`. On pushes and pull requests to `main` and `develop`, GitHub Actions tests the backend, bundles the app, builds the Docker image and validates the Kubernetes files. The hosted backend runs on Render from the `develop` branch.
 
-# 
+## Kubernetes (Docker Desktop)
+`k8s/postgres.yaml` holds Postgres and its storage; `k8s/backend.yaml` holds the backend, its Service and health probes. Secrets are never committed. On a new cluster:
 
-# \## The secret (never committed)
+```
+kubectl create secret generic sadaqahhub-secrets --from-literal=DB_PASSWORD=... --from-literal=PAYSTACK_SECRET_KEY=...
+kubectl apply -f k8s/
+```
 
-# 
+Add the Brevo values to the same secret to send email. On Windows, `deploy.bat` rebuilds the image, restarts the backend and opens a tunnel on port 8081. Health check: `/actuator/health/readiness`.
 
-# The password and the Paystack key live in a cluster secret called `sadaqahhub-secrets`.
-
-# It already exists. To create it on a fresh cluster:
-
-# 
-
-# ```
-
-# kubectl create secret generic sadaqahhub-secrets ^
-
-# &#x20; --from-literal=DB\_PASSWORD=your-database-password ^
-
-# &#x20; --from-literal=PAYSTACK\_SECRET\_KEY=your-paystack-key
-
-# ```
-
-# 
-
-# \## Everyday use
-
-# 
-
-# ```
-
-# deploy.bat
-
-# ```
-
-# 
-
-# builds the image, restarts the backend and opens the tunnel on port 8081.
-
-# 
-
-# \## Applying changes to these files
-
-# 
-
-# 1\. Build the image first, so the new health endpoints exist: `deploy.bat`
-
-# 2\. One time only, switch Postgres to stop-then-start updates:
-
-# &#x20;  ```
-
-# &#x20;  kubectl patch deployment postgres --type merge -p "{\\"spec\\":{\\"strategy\\":{\\"type\\":\\"Recreate\\",\\"rollingUpdate\\":null}}}"
-
-# &#x20;  ```
-
-# 3\. Apply: `kubectl apply -f k8s/`
-
-# 4\. Watch it settle: `kubectl rollout status deployment/backend`, then `kubectl get pods`
-
-# 
-
-# If the backend rollout gets stuck, the old pod keeps serving. Look at
-
-# `kubectl logs deployment/backend --tail=40`, then go back with
-
-# `kubectl rollout undo deployment/backend`.
-
-# 
-
-# \## Checking health
-
-# 
-
-# With the tunnel open: http://localhost:8081/actuator/health/readiness should show `{"status":"UP"}`.
-
+## Build the APK
+```
+cd frontend
+eas build -p android --profile preview
+```
